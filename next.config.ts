@@ -10,6 +10,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Set in netlify.toml: the free plan of the hosting shows a badge in the bottom right corner.
+  env: { HOST_BADGE: process.env.HOST_BADGE ?? "" },
   allowedDevOrigins: ["127.0.0.1"],
   // Compiles Tailwind. Without it the app builds, but has no styles.
   turbopack: {

@@ -58,7 +58,7 @@ export function BottomNav({ role }: { role: Role }) {
   return (
     <nav
       aria-label={t("main")}
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t bg-card pb-[max(env(safe-area-inset-bottom),var(--host-badge))] md:hidden"
     >
       {tabs.map(({ key, href, icon: Icon }) => (
         <Link

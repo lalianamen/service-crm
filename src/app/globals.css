@@ -72,3 +72,10 @@
     @apply font-sans;
   }
 }
+/* Room for the badge of the hosting, so that it never covers the menu or a button. */
+:root {
+  --host-badge: 0px;
+}
+:root[data-host-badge] {
+  --host-badge: 3.75rem;
+}

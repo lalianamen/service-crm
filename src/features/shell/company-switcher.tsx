@@ -29,7 +29,7 @@ export function CompanySwitcher({ current, companies }: {
       <DropdownMenuTrigger
         aria-label={`${t("switchCompany")}: ${name}`}
         className={cn(
-          "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-left font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:w-full",
+          "flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left font-semibold outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 md:w-full",
           pending && "opacity-60",
         )}
       >

@@ -5,6 +5,9 @@ publish = ".next"
 [build.environment]
 NODE_VERSION = "22"
 NEXT_TELEMETRY_DISABLED = "1"
+# Free teams cannot turn off the "Powered by Netlify" badge. Keeps a strip for it below the phone menu.
+# Remove this line if the badge is ever turned off.
+HOST_BADGE = "1"
 
 [[plugins]]
 package = "@netlify/plugin-nextjs"

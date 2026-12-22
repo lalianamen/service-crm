@@ -20,7 +20,7 @@ Stages: 1 foundation · 2 price list and jobs · 3 invoices and payments · 4 es
 ## Commands
 | Command | What it does |
 |---|---|
-| `npx supabase start` | local database, auth and mail catcher (needs Docker) |
+| `npm run db:start` | local database and mail catcher (needs Docker), applies new migrations |
 | `npm run dev` | the app on http://127.0.0.1:3000 |
 | `npm run db:reset` | rebuild the local database from migrations (erases local data) |
 | `npm run db:types` | regenerate `src/lib/database.types.ts` after a migration |
@@ -29,6 +29,10 @@ Stages: 1 foundation · 2 price list and jobs · 3 invoices and payments · 4 es
 
 ## Rules of the code
 - `src/server` holds every action. Screens, and later the API and the AI operator, call the same functions.
+- The site reaches business tables only through `asUser` / `db` from `requireCompany`: one transaction as that person.
+- The site logs in as `crm_app` (no rights of its own), sign-in code as `crm_auth` (schema `auth` only). Never use the owner login in the app.
+- Never log database error texts: they may quote customer data. `DbError` keeps only the code.
+- Migrations are files in `db/migrations`, applied in order. An applied file is never edited; add a new one.
 - Rights live in the database (RLS), are repeated in `requireCompany(roles)`, and only then in the interface.
 - Every business table has `company_id`, RLS, soft deletion, and foreign keys that include `company_id`.
 - New SQL functions are closed by default: grant `execute` on purpose. `security definer` needs its own rights check.

@@ -1,35 +1,19 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { sessionCookieOptions } from "@/lib/supabase/cookies";
+import { getSessionCookie } from "better-auth/cookies";
 
-const PUBLIC = ["/login", "/signup", "/forgot-password", "/invite/", "/auth/"];
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password", "/login/", "/invite/"];
 
-/** Refreshes the session and sends signed-out people to the login page. Rights are checked further in. */
-export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-  const supabase = createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
-    cookieOptions: sessionCookieOptions,
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll(list, headers) {
-        for (const { name, value } of list) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of list) response.cookies.set(name, value, options);
-        for (const [key, value] of Object.entries(headers)) response.headers.set(key, value);
-      },
-    },
-  });
-  const { data } = await supabase.auth.getClaims();
-
+/**
+ * Sends people without a session cookie to the login page and back to where they were going.
+ * It is a convenience, not a lock: pages, actions and the database each check the session and the rights.
+ */
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  if (!data?.claims && !PUBLIC.some((p) => pathname === p || (p.endsWith("/") && pathname.startsWith(p)))) {
-    const url = new URL("/login", request.url);
-    if (pathname !== "/") url.searchParams.set("next", pathname + search);
-    const redirect = NextResponse.redirect(url);
-    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
-    return redirect;
-  }
-  return response;
+  if (getSessionCookie(request, { cookiePrefix: "crm" })) return NextResponse.next();
+  if (PUBLIC.some((p) => pathname === p || (p.endsWith("/") && pathname.startsWith(p)))) return NextResponse.next();
+  const url = new URL("/login", request.url);
+  if (pathname !== "/") url.searchParams.set("next", pathname + search);
+  return NextResponse.redirect(url);
 }
 
 export const config = {

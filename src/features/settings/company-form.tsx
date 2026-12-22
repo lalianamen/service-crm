@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Tables } from "@/lib/database.types";
+import type { Selectable } from "kysely";
+import type { Companies } from "@/lib/database.types";
 import { industries } from "@/presets";
 import { updateCompany } from "@/server/company-actions";
 
@@ -17,7 +18,7 @@ type TextField =
   | "name" | "legal_name" | "street" | "unit" | "city" | "state" | "zip" | "phone" | "email" | "website"
   | "license_number" | "default_tax_rate";
 
-export function CompanyForm({ company }: { company: Tables<"companies"> }) {
+export function CompanyForm({ company }: { company: Selectable<Companies> }) {
   const t = useTranslations();
   const [state, action, pending] = useActionState(updateCompany, {});
   // Submitted by hand, because a form action resets the fields and would lose edits after an error.

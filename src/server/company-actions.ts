@@ -4,12 +4,13 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { sql } from "kysely";
 import { z } from "zod";
 import { LOCALE_COOKIE, locales } from "@/i18n/config";
 import { env } from "@/lib/env";
-import { getSupabase } from "@/lib/supabase/server";
+import { asUser } from "@/lib/db";
 import { companySchema, invitationSchema, memberRoleSchema, newCompanySchema } from "@/schemas/company";
-import { COMPANY_COOKIE, getMyCompanies, requireCompany, type Role } from "./context";
+import { COMPANY_COOKIE, getMyCompanies, getUser, requireCompany, type Role } from "./context";
 import { errorCode, type FormState } from "./result";
 
 const YEAR = 60 * 60 * 24 * 365;
@@ -27,14 +28,19 @@ async function remember(name: string, value: string) {
 export async function createCompany(_: FormState, form: FormData): Promise<FormState> {
   const input = newCompanySchema.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "invalid" };
-  const supabase = await getSupabase();
-  const { data, error } = await supabase.rpc("create_company", {
-    p_name: input.data.name,
-    p_industry: input.data.industry,
-    p_request_id: input.data.requestId,
-  });
-  if (error) return { error: errorCode(error) };
-  await remember(COMPANY_COOKIE, data);
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const { name, industry, requestId } = input.data;
+  let id: string;
+  try {
+    id = await asUser(user.id, async (db) => {
+      const { rows } = await sql<{ id: string }>`select create_company(${name}, ${industry}, ${requestId}) as id`.execute(db);
+      return rows[0].id;
+    });
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
+  await remember(COMPANY_COOKIE, id);
   redirect("/");
 }
 
@@ -46,12 +52,17 @@ export async function switchCompany(form: FormData) {
 }
 
 export async function updateCompany(_: FormState, form: FormData): Promise<FormState> {
-  const { supabase, company } = await requireCompany(["owner"]);
+  const { db, company } = await requireCompany(["owner"]);
   const input = companySchema.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "invalid" };
-  const { data, error } = await supabase.from("companies").update(input.data).eq("id", company.id).select("id");
-  if (error) return { error: errorCode(error) };
-  if (!data.length) return { error: "forbidden" };
+  try {
+    const saved = await db((q) =>
+      q.updateTable("companies").set(input.data).where("id", "=", company.id).returning("id").execute(),
+    );
+    if (!saved.length) return { error: "forbidden" };
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -59,44 +70,50 @@ export async function updateCompany(_: FormState, form: FormData): Promise<FormS
 export type InvitationState = FormState & { link?: string };
 
 export async function createInvitation(_: InvitationState, form: FormData): Promise<InvitationState> {
-  const { supabase, company, user } = await requireCompany(["owner"]);
+  const { db, company, user } = await requireCompany(["owner"]);
   const input = invitationSchema.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "invalid" };
   const token = randomBytes(32).toString("base64url");
-  const { error } = await supabase.from("invitations").insert({
+  const invitation = {
     company_id: company.id,
     role: input.data.role,
     label: input.data.label,
     token_hash: createHash("sha256").update(token).digest("hex"),
     expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
     created_by: user.id,
-  });
-  if (error) return { error: errorCode(error) };
+  };
+  try {
+    await db((q) => q.insertInto("invitations").values(invitation).execute());
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
   revalidatePath("/settings/team");
   // The only moment the token is visible. The database keeps its hash.
   return { ok: true, link: `${env.appUrl}/invite/${token}` };
 }
 
 export async function revokeInvitation(form: FormData) {
-  const { supabase, company } = await requireCompany(["owner"]);
+  const { db, company } = await requireCompany(["owner"]);
   const id = z.uuid().parse(form.get("id"));
-  const { error } = await supabase
-    .from("invitations")
-    .update({ revoked_at: new Date().toISOString() })
-    .eq("id", id)
-    .eq("company_id", company.id);
-  if (error) throw new Error(errorCode(error));
+  await db((q) =>
+    q
+      .updateTable("invitations")
+      .set({ revoked_at: new Date().toISOString() })
+      .where("id", "=", id)
+      .where("company_id", "=", company.id)
+      .execute(),
+  );
   revalidatePath("/settings/team");
 }
 
 async function setMember(id: string, role: Role | null): Promise<FormState> {
-  const { supabase, company } = await requireCompany(["owner"]);
-  const { error } = await supabase.rpc("update_member", {
-    p_company: company.id,
-    p_member: id,
-    p_role: role as Role, // null removes the person; the generated type does not know it is allowed
-  });
-  if (error) return { error: errorCode(error) };
+  const { db, company } = await requireCompany(["owner"]);
+  try {
+    // role null removes the person
+    await db((q) => sql`select update_member(${company.id}, ${id}, ${role})`.execute(q));
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
   revalidatePath("/settings/team");
   return { ok: true };
 }
@@ -112,10 +129,19 @@ export async function removeMember(form: FormData) {
 }
 
 export async function acceptInvitation(_: FormState, form: FormData): Promise<FormState> {
-  const supabase = await getSupabase();
-  const { data, error } = await supabase.rpc("accept_invitation", { p_token: String(form.get("token") ?? "") });
-  if (error) return { error: errorCode(error) };
-  await remember(COMPANY_COOKIE, data);
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const token = String(form.get("token") ?? "");
+  let id: string;
+  try {
+    id = await asUser(user.id, async (db) => {
+      const { rows } = await sql<{ id: string }>`select accept_invitation(${token}) as id`.execute(db);
+      return rows[0].id;
+    });
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
+  await remember(COMPANY_COOKIE, id);
   redirect("/");
 }
 

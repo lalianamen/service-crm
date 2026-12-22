@@ -3,16 +3,13 @@ import { getTranslations } from "next-intl/server";
 import { buttonClass } from "@/components/ui/button";
 import { AcceptForm } from "@/features/auth/accept-form";
 import { withNext } from "@/lib/paths";
-import { getSupabase } from "@/lib/supabase/server";
 import { getUser } from "@/server/context";
+import { previewInvitation } from "@/server/invitations";
 
 export default async function InvitePage({ params }: PageProps<"/invite/[token]">) {
   const { token } = await params;
-  const supabase = await getSupabase();
-  const { data, error } = await supabase.rpc("invitation_preview", { p_token: token });
-  if (error) throw error;
+  const invitation = await previewInvitation(token);
   const t = await getTranslations();
-  const invitation = data[0];
   if (!invitation)
     return (
       <>

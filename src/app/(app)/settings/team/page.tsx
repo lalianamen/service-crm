@@ -8,20 +8,25 @@ import { removeMember, revokeInvitation } from "@/server/company-actions";
 import { requireCompany } from "@/server/context";
 
 export default async function TeamPage() {
-  const { supabase, company, user } = await requireCompany(["owner"]);
-  const [members, invitations] = await Promise.all([
-    supabase.from("memberships").select("*").eq("company_id", company.id).is("deleted_at", null).order("created_at"),
-    supabase
-      .from("invitations")
-      .select("id, role, label, expires_at")
-      .eq("company_id", company.id)
-      .is("accepted_at", null)
-      .is("revoked_at", null)
-      .gt("expires_at", new Date().toISOString())
-      .order("created_at", { ascending: false }),
-  ]);
-  if (members.error) throw members.error;
-  if (invitations.error) throw invitations.error;
+  const { db, company, user } = await requireCompany(["owner"]);
+  const { members, invitations } = await db(async (q) => ({
+    members: await q
+      .selectFrom("memberships")
+      .selectAll()
+      .where("company_id", "=", company.id)
+      .where("deleted_at", "is", null)
+      .orderBy("created_at")
+      .execute(),
+    invitations: await q
+      .selectFrom("invitations")
+      .select(["id", "role", "label", "expires_at"])
+      .where("company_id", "=", company.id)
+      .where("accepted_at", "is", null)
+      .where("revoked_at", "is", null)
+      .where("expires_at", ">", new Date().toISOString())
+      .orderBy("created_at", "desc")
+      .execute(),
+  }));
   const t = await getTranslations();
   const format = await getFormatter();
   return (
@@ -29,7 +34,7 @@ export default async function TeamPage() {
       <PageHeader title={t("team.title")} />
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <ul className="divide-y rounded-xl border bg-card">
-          {members.data.map((m) => {
+          {members.map((m) => {
             const name = m.display_name || m.email;
             return (
               <li key={m.id} className="grid gap-3 p-4">
@@ -59,10 +64,10 @@ export default async function TeamPage() {
           <Panel title={t("team.invite")}>
             <InviteForm />
           </Panel>
-          {invitations.data.length > 0 && (
+          {invitations.length > 0 && (
             <Panel title={t("team.pending")}>
               <ul className="divide-y">
-                {invitations.data.map((i) => (
+                {invitations.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-3 py-2">
                     <span className="min-w-0 break-words">
                       {i.label || t("team.noLabel")}

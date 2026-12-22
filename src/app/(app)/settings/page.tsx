@@ -22,6 +22,7 @@ export default async function SettingsPage() {
         ] as const)
       : []),
     ["/settings/companies", "companies", "companiesHint"] as const,
+    ["/settings/security", "security", user.twoFactor ? "securityOn" : "securityOff"] as const,
   ];
   return (
     <>

@@ -1,20 +1,127 @@
--- Stage 1: companies, people and roles, customers, addresses, history.
+-- Stage 1: people, companies and roles, customers, addresses, history.
 -- Rules every business table follows:
 --   * company_id on each row, RLS on, access decided here and not in the UI
 --   * links between tables include company_id, so rows of two companies cannot be mixed
 --   * deletion is soft (deleted_at)
+--
+-- Roles. The site never connects as the owner of the tables:
+--   crm_app   the site; owns nothing, and works only as "authenticated" or "anon"
+--   crm_auth  sign-in code; sees only the schema "auth" (password hashes, sessions)
+-- Their passwords are set outside the repository, see scripts/db.mjs.
 
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'crm_app') then create role crm_app login; end if;
+  if not exists (select 1 from pg_roles where rolname = 'crm_auth') then create role crm_auth login; end if;
+end $$;
+-- inherit false: without choosing a role first, the site can read nothing
+grant anon, authenticated to crm_app with inherit false, set true;
+
+create schema if not exists extensions;
+grant usage on schema extensions to authenticated, anon;
 create extension if not exists pg_trgm with schema extensions;
 
 create schema if not exists private;
 revoke all on schema private from public;
 grant usage on schema private to authenticated, anon;
 
--- New objects get no access by default. Every grant below is deliberate.
-alter default privileges in schema public revoke all on tables from anon, authenticated;
-alter default privileges in schema public revoke execute on functions from anon, authenticated;
--- execute for PUBLIC is a global default, so it can only be revoked without "in schema"
+revoke all on schema public from public;
+grant usage on schema public to authenticated, anon;
+
+-- New functions are closed by default. Every grant below is deliberate.
 alter default privileges revoke execute on functions from public;
+
+-- Sign-in ----------------------------------------------------------------------
+-- Tables of the Better Auth library; the names and columns are its own.
+
+create schema auth;
+revoke all on schema auth from public;
+
+create table auth.users (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null unique,
+  "emailVerified" boolean not null default false,
+  image text,
+  "twoFactorEnabled" boolean default false,
+  "createdAt" timestamptz not null default now(),
+  "updatedAt" timestamptz not null default now()
+);
+create table auth.session (
+  id uuid primary key default gen_random_uuid(),
+  "userId" uuid not null references auth.users (id) on delete cascade,
+  token text not null unique,
+  "expiresAt" timestamptz not null,
+  "ipAddress" text,
+  "userAgent" text,
+  "createdAt" timestamptz not null default now(),
+  "updatedAt" timestamptz not null default now()
+);
+create index session_user_idx on auth.session ("userId");
+create table auth.account (
+  id uuid primary key default gen_random_uuid(),
+  "accountId" text not null,
+  "providerId" text not null,
+  "userId" uuid not null references auth.users (id) on delete cascade,
+  "accessToken" text,
+  "refreshToken" text,
+  "idToken" text,
+  "accessTokenExpiresAt" timestamptz,
+  "refreshTokenExpiresAt" timestamptz,
+  scope text,
+  password text,
+  "createdAt" timestamptz not null default now(),
+  "updatedAt" timestamptz not null default now()
+);
+create index account_user_idx on auth.account ("userId");
+create table auth.verification (
+  id uuid primary key default gen_random_uuid(),
+  identifier text not null,
+  value text not null,
+  "expiresAt" timestamptz not null,
+  "createdAt" timestamptz not null default now(),
+  "updatedAt" timestamptz not null default now()
+);
+create index verification_identifier_idx on auth.verification (identifier);
+create table auth."twoFactor" (
+  id uuid primary key default gen_random_uuid(),
+  "userId" uuid not null references auth.users (id) on delete cascade,
+  secret text not null,
+  "backupCodes" text not null,
+  verified boolean default true,
+  "failedVerificationCount" integer default 0,
+  "lockedUntil" timestamptz
+);
+create index two_factor_user_idx on auth."twoFactor" ("userId");
+
+create table auth.attempts (
+  key text primary key,
+  count integer not null,
+  resets_at timestamptz not null
+);
+comment on column auth.attempts.key is 'SHA-256 of the action with the email or address, so no personal data here';
+
+-- Counts one attempt. False means the limit for this window is used up.
+create function auth.allow_attempt(p_key text, p_max integer, p_seconds integer) returns boolean
+language sql security invoker set search_path = '' as $$
+  insert into auth.attempts as a (key, count, resets_at)
+  values (p_key, 1, now() + make_interval(secs => p_seconds))
+  on conflict (key) do update set
+    count = case when a.resets_at <= now() then 1 else a.count + 1 end,
+    resets_at = case when a.resets_at <= now() then excluded.resets_at else a.resets_at end
+  returning count <= p_max
+$$;
+
+grant usage on schema auth to crm_auth;
+grant select, insert, update, delete on all tables in schema auth to crm_auth;
+grant execute on function auth.allow_attempt(text, integer, integer) to crm_auth;
+
+-- The signed-in person. The site sets app.user_id for each transaction after checking the session.
+create function private.user_id() returns uuid language sql stable set search_path = '' as $$
+  select nullif(current_setting('app.user_id', true), '')::uuid
+$$;
+grant execute on function private.user_id() to authenticated, anon;
 
 create type public.member_role as enum ('owner', 'office', 'technician');
 create type public.work_mode as enum ('field', 'shop');
@@ -194,7 +301,7 @@ returns setof uuid language sql stable security definer set search_path = '' as 
   select m.company_id
   from public.memberships m
   join public.companies c on c.id = m.company_id
-  where m.user_id = (select auth.uid())
+  where m.user_id = (select private.user_id())
     and m.deleted_at is null
     and c.deleted_at is null
     and (p_roles is null or m.role = any (p_roles))
@@ -287,7 +394,7 @@ create function private.add_event(
   p_company uuid, p_entity_type text, p_entity_id uuid, p_event_type text, p_data jsonb
 ) returns void language plpgsql security definer set search_path = '' as $$
 declare
-  v_user uuid := auth.uid();
+  v_user uuid := private.user_id();
   v_name text;
 begin
   select coalesce(nullif(m.display_name, ''), m.email) into v_name
@@ -366,8 +473,6 @@ alter table public.customer_contacts enable row level security;
 alter table public.addresses enable row level security;
 alter table public.activity_events enable row level security;
 
-revoke all on all tables in schema public from anon, authenticated;
-
 grant select on public.companies, public.memberships, public.activity_events to authenticated;
 grant update (name, legal_name, industry, work_mode, street, unit, city, state, zip, phone, email, website,
   license_number, timezone, thank_you_text, terms_text, default_tax_rate) on public.companies to authenticated;
@@ -382,7 +487,7 @@ create policy "owner edits company" on public.companies for update to authentica
   with check (id in (select private.my_company_ids('{owner}')));
 
 create policy "read own membership" on public.memberships for select to authenticated
-  using (user_id = (select auth.uid()) and deleted_at is null);
+  using (user_id = (select private.user_id()) and deleted_at is null);
 create policy "owner and office read members" on public.memberships for select to authenticated
   using (company_id in (select private.my_company_ids('{owner,office}')));
 
@@ -390,7 +495,7 @@ create policy "owner reads invitations" on public.invitations for select to auth
   using (company_id in (select private.my_company_ids('{owner}')));
 create policy "owner invites" on public.invitations for insert to authenticated
   with check (company_id in (select private.my_company_ids('{owner}'))
-    and created_by = (select auth.uid()) and accepted_at is null and expires_at <= now() + interval '30 days');
+    and created_by = (select private.user_id()) and accepted_at is null and expires_at <= now() + interval '30 days');
 create policy "owner revokes invitations" on public.invitations for update to authenticated
   using (company_id in (select private.my_company_ids('{owner}')))
   with check (company_id in (select private.my_company_ids('{owner}')));
@@ -412,7 +517,7 @@ create policy "owner and office read history" on public.activity_events for sele
 
 create function private.user_label(p_user uuid, out o_name text, out o_email text)
 language sql stable security definer set search_path = '' as $$
-  select coalesce(u.raw_user_meta_data ->> 'full_name', ''), coalesce(u.email, '')
+  select u.name, u.email
   from auth.users u where u.id = p_user
 $$;
 
@@ -420,7 +525,7 @@ $$;
 create function public.create_company(p_name text, p_industry text, p_request_id uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
-  v_user uuid := auth.uid();
+  v_user uuid := private.user_id();
   v_id uuid;
 begin
   if v_user is null then raise exception 'not_authenticated'; end if;
@@ -459,7 +564,7 @@ $$;
 create function public.accept_invitation(p_token text)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare
-  v_user uuid := auth.uid();
+  v_user uuid := private.user_id();
   v_inv public.invitations;
 begin
   if v_user is null then raise exception 'not_authenticated'; end if;
@@ -494,7 +599,7 @@ begin
   perform 1 from public.companies c where c.id = p_company for update;
   -- repeat the check: while waiting for the lock, the caller may have lost the role
   if not exists (select 1 from public.memberships m where m.company_id = p_company
-                 and m.user_id = auth.uid() and m.role = 'owner' and m.deleted_at is null) then
+                 and m.user_id = private.user_id() and m.role = 'owner' and m.deleted_at is null) then
     raise exception 'forbidden';
   end if;
   select m.* into v_member from public.memberships m
@@ -533,7 +638,7 @@ begin
   if v_id is null then
     insert into public.customers (company_id, request_id, created_by, first_name, last_name, company_name,
       display_name, type, source, payment_terms_days, do_not_service, sms_consent, email_consent, bills_to_customer_id)
-    values (p_company, p_request_id, auth.uid(),
+    values (p_company, p_request_id, private.user_id(),
       coalesce(p_data ->> 'first_name', ''), coalesce(p_data ->> 'last_name', ''),
       coalesce(p_data ->> 'company_name', ''), coalesce(p_data ->> 'display_name', ''),
       coalesce(p_data ->> 'type', 'homeowner')::public.customer_type, coalesce(p_data ->> 'source', ''),

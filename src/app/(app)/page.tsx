@@ -29,6 +29,12 @@ export default async function HomePage() {
     <>
       <PageHeader title={title} />
       <div className="grid gap-4">
+        {!user.twoFactor && (
+          <Link href="/settings/security" className={card}>
+            <span className="font-semibold">{t("home.protect")}</span>
+            <span className="text-sm text-muted-foreground">{t("home.protectHint")}</span>
+          </Link>
+        )}
         {all.total === 0 ? (
           <EmptyState
             title={t("home.firstCustomer")}

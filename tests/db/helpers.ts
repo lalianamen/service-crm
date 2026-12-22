@@ -1,54 +1,84 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
-import type { Database, Enums } from "@/lib/database.types";
+import { sql, type RawBuilder } from "kysely";
+import pg from "pg";
+import type { MemberRole } from "@/lib/database.types";
+import { asUser, DbError, type Db } from "@/lib/db";
 
-const url = process.env.SUPABASE_URL ?? "http://127.0.0.1:54321";
-// The fixed key every local Supabase uses. Tests never run against a hosted project.
-const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
-if (!/127\.0\.0\.1|localhost/.test(url)) throw new Error("Database tests run only against a local Supabase");
+// vitest.config.mts points both addresses at the local database.
+export const authPool = new pg.Pool({ connectionString: process.env.AUTH_DATABASE_URL, max: 2 });
 
-export const anon = () => createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+type Result<T> = { data: T; error: null } | { data: null; error: DbError };
+
+/** Runs as this person through the same door as the site. A refusal of the database becomes a value. */
+export async function run<T>(userId: string | null, work: (db: Db) => Promise<T>): Promise<Result<T>> {
+  try {
+    return { data: await asUser(userId, work), error: null };
+  } catch (error) {
+    if (error instanceof DbError) return { data: null, error };
+    throw error;
+  }
+}
+
+export const rows = <T = Record<string, unknown>>(userId: string | null, query: RawBuilder<unknown>) =>
+  run(userId, async (db) => (await (query as RawBuilder<T>).execute(db)).rows);
+
+export const value = async <T>(userId: string | null, query: RawBuilder<unknown>) => {
+  const { data, error } = await rows<{ value: T }>(userId, query);
+  return error ? { data: null, error } : { data: data[0].value, error: null };
+};
 
 export async function newUser(name: string) {
-  const client = anon();
-  const { data, error } = await client.auth.signUp({
-    email: `${randomUUID()}@example.com`,
-    password: randomUUID(),
-    options: { data: { full_name: name } },
-  });
-  if (error) throw error;
-  return { client, id: data.user!.id };
+  const { rows } = await authPool.query<{ id: string }>("insert into auth.users (name, email) values ($1, $2) returning id", [
+    name,
+    `${randomUUID()}@example.com`,
+  ]);
+  return rows[0].id;
 }
-export type TestUser = Awaited<ReturnType<typeof newUser>>;
 
-export async function newCompany(owner: TestUser, name: string, requestId = randomUUID()) {
-  const { data, error } = await owner.client.rpc("create_company", { p_name: name, p_industry: "hvac", p_request_id: requestId });
+export async function newCompany(owner: string, name: string, requestId: string = randomUUID()) {
+  const { data, error } = await value<string>(owner, sql`select create_company(${name}, 'hvac', ${requestId}) as value`);
   if (error) throw error;
   return data;
 }
 
-export async function invite(owner: TestUser, company: string, role: Enums<"member_role">, expiresInMs = 60_000) {
+export async function invite(owner: string, company: string, role: MemberRole, expiresInMs = 60_000) {
   const token = randomBytes(32).toString("base64url");
-  const { error } = await owner.client.from("invitations").insert({
-    company_id: company,
-    role,
-    token_hash: createHash("sha256").update(token).digest("hex"),
-    expires_at: new Date(Date.now() + expiresInMs).toISOString(),
-    created_by: owner.id,
-  });
+  const { error } = await run(owner, (db) =>
+    db
+      .insertInto("invitations")
+      .values({
+        company_id: company,
+        role,
+        token_hash: createHash("sha256").update(token).digest("hex"),
+        expires_at: new Date(Date.now() + expiresInMs).toISOString(),
+        created_by: owner,
+      })
+      .execute(),
+  );
   return { token, error };
 }
 
-export async function join(owner: TestUser, company: string, role: Enums<"member_role">, name: string) {
+export const accept = (user: string, token: string) => value<string>(user, sql`select accept_invitation(${token}) as value`);
+
+export async function join(owner: string, company: string, role: MemberRole, name: string) {
   const user = await newUser(name);
   const { token, error } = await invite(owner, company, role);
   if (error) throw error;
-  const accepted = await user.client.rpc("accept_invitation", { p_token: token });
+  const accepted = await accept(user, token);
   if (accepted.error) throw accepted.error;
   return user;
 }
 
-export function saveCustomer(user: TestUser, company: string, data: object, id: string | null = null, requestId = randomUUID()) {
-  return user.client.rpc("save_customer", { p_company: company, p_id: id as string, p_request_id: requestId, p_data: data as never });
-}
+export const saveCustomer = (user: string, company: string, data: object, id: string | null = null, requestId: string = randomUUID()) =>
+  value<string>(user, sql`select save_customer(${company}, ${id}, ${requestId}, ${JSON.stringify(data)}) as value`);
+
+export const duplicates = (user: string, company: string, data: object, exclude: string | null = null) =>
+  rows(user, sql`select * from find_customer_duplicates(${company}, ${exclude}, ${JSON.stringify(data)})`);
+
+export const list = (user: string | null, company: string, query = "", filter = "all") =>
+  rows<{ display_name: string; needs_details: boolean }>(
+    user,
+    sql`select * from list_customers(${company}, p_query => ${query}, p_filter => ${filter})`,
+  );
+
 export const phone = (value: string, is_primary = true) => ({ type: "phone", value, is_primary });

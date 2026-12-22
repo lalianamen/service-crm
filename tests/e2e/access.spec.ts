@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addCustomer, fillSignup, newEmail, PASSWORD, register, registerWithCompany, joinByLink } from "./helpers";
+import { addCustomer, fillSignup, newEmail, PASSWORD, register, registerWithCompany, joinByLink, signIn, totp } from "./helpers";
 
 test("a signed-out visitor sees only the login page and returns where they were going", async ({ page }) => {
   await page.goto("/customers");
@@ -85,23 +85,86 @@ test("a forgotten password is replaced through the emailed link", async ({ page,
   await page.getByRole("button", { name: "Отправить ссылку" }).click();
   await expect(page.getByText("Проверьте почту")).toBeVisible();
 
-  // The local mail catcher that comes with Supabase
-  const mail = "http://127.0.0.1:54324/api/v1";
+  // The local mail catcher from compose.yaml
+  const mail = "http://127.0.0.1:54330/api/v1";
   let id = "";
   await expect(async () => {
     const found = await (await request.get(`${mail}/search?query=to:${email}`)).json();
     id = found.messages[0].ID;
   }).toPass();
   const { Text } = await (await request.get(`${mail}/message/${id}`)).json();
-  await page.goto(Text.match(/https?:\/\/\S+verify\S+/)[0].replace(/[)\]]+$/, ""));
+  const link = Text.match(/https?:\/\/\S+reset-password\S+/)[0];
+  await page.goto(link);
   await page.getByLabel("Пароль").fill("Another-password-2");
   await page.getByRole("button", { name: "Сохранить пароль" }).click();
+  await expect(page.getByText("Пароль изменён")).toBeVisible();
+
+  await signIn(page, email);
+  await expect(page.getByText("Неверный email или пароль")).toBeVisible();
+  await signIn(page, email, "Another-password-2");
   await expect(page.getByRole("heading", { name: "Создайте компанию" })).toBeVisible();
 
   await page.getByRole("button", { name: "Выйти" }).click();
   await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Пароль").fill(PASSWORD);
+  await page.goto(link);
+  await page.getByLabel("Пароль").fill("Third-password-3");
+  await page.getByRole("button", { name: "Сохранить пароль" }).click();
+  await expect(page.getByText("Ссылка устарела")).toBeVisible();
+});
+
+test("with sign-in by code on, the password alone is not enough", async ({ page }) => {
+  const email = await registerWithCompany(page, "Осторожный", "Под защитой");
+  await page.getByRole("link", { name: /Включите вход с кодом/ }).click();
+  await page.getByLabel("Ваш пароль").fill("wrong-password");
+  await page.getByRole("button", { name: "Настроить" }).click();
+  await expect(page.getByText("Неверный пароль")).toBeVisible();
+  await page.getByLabel("Ваш пароль").fill(PASSWORD);
+  await page.getByRole("button", { name: "Настроить" }).click();
+  const secret = await page.locator("code").innerText();
+  const spare = await page.getByRole("list", { name: /запасные коды/ }).getByRole("listitem").first().innerText();
+  await page.getByLabel("Код из 6 цифр").fill(totp(secret));
+  await page.getByRole("button", { name: "Включить" }).click();
+  await expect(page.getByText("Вход с кодом включён")).toBeVisible();
+
+  const signOut = async () => {
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "Выйти" }).click();
+    await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
+  };
+  await signOut();
+  await signIn(page, email);
+  await expect(page.getByRole("heading", { name: "Код с телефона" })).toBeVisible();
+  // the password was right, but nothing opens yet
+  await page.goto("/customers");
+  await expect(page.getByRole("heading", { name: "Вход" })).toBeVisible();
+
+  await signIn(page, email);
+  await page.getByLabel("Код").fill("000000");
   await page.getByRole("button", { name: "Войти" }).click();
-  await expect(page.getByText("Неверный email или пароль")).toBeVisible();
+  await expect(page.getByText("Код не подошёл")).toBeVisible();
+  await page.getByLabel("Код").fill(totp(secret));
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByRole("heading", { name: "Здравствуйте, Осторожный" })).toBeVisible();
+
+  // a spare code works once
+  await signOut();
+  await signIn(page, email);
+  await page.getByLabel("Код").fill(spare);
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByRole("heading", { name: "Здравствуйте, Осторожный" })).toBeVisible();
+  await signOut();
+  await signIn(page, email);
+  await page.getByLabel("Код").fill(spare);
+  await page.getByRole("button", { name: "Войти" }).click();
+  await expect(page.getByText("Код не подошёл")).toBeVisible();
+});
+
+test("guessing a password is stopped", async ({ page }) => {
+  const email = newEmail();
+  for (let i = 0; i < 10; i++) {
+    await signIn(page, email, `guess-number-${i}`);
+    await expect(page.getByText("Неверный email или пароль")).toBeVisible();
+  }
+  await signIn(page, email, "guess-number-11");
+  await expect(page.getByText("Слишком много попыток")).toBeVisible();
 });

@@ -77,7 +77,13 @@
     "setPassword": "Save password",
     "checkEmail": "Check your inbox. If the address is right, the link is there.",
     "logout": "Sign out",
-    "signedInAs": "Signed in as {email}"
+    "signedInAs": "Signed in as {email}",
+    "codeTitle": "Code from your phone",
+    "code": "Code",
+    "codeHint": "6 digits from the app, or one of your backup codes",
+    "trustDevice": "Do not ask on this device for 30 days",
+    "signupClosed": "Registration is closed. Ask the owner for an invitation link.",
+    "passwordChanged": "Password changed. Sign in with the new one."
   },
   "welcome": {
     "title": "Create your company",
@@ -106,7 +112,9 @@
     "technicianEmpty": "No jobs assigned yet",
     "technicianHint": "A job shows up here once it is assigned to you.",
     "firstCustomer": "Add your first customer",
-    "firstCustomerHint": "A name or a phone is enough. The rest can wait."
+    "firstCustomerHint": "A name or a phone is enough. The rest can wait.",
+    "protect": "Turn on sign-in with a code",
+    "protectHint": "Then a stolen password is not enough to see your customers."
   },
   "soon": {
     "title": "This section is not ready yet",
@@ -242,7 +250,10 @@
     "terms_text": "Terms",
     "current": "Current",
     "switch": "Switch",
-    "newCompany": "New company"
+    "newCompany": "New company",
+    "security": "Sign-in protection",
+    "securityOn": "Sign-in with a code is on",
+    "securityOff": "Sign-in with a code is off"
   },
   "team": {
     "title": "Team",
@@ -344,6 +355,32 @@
     "weak_password": "The password is too simple. Use at least 8 characters",
     "email_taken": "An account with this email exists. Sign in",
     "too_many_attempts": "Too many attempts. Wait a few minutes",
-    "link_expired": "The link has expired. Request a new one"
+    "link_expired": "The link has expired. Request a new one",
+    "wrong_password": "Wrong password",
+    "wrong_code": "The code did not work. Check the time on your phone and try a new one",
+    "signup_closed": "Registration is closed. Ask the owner for a link"
+  },
+  "mail": {
+    "resetSubject": "New password for Service CRM",
+    "resetText": "To set a new password, open this link. It works for one hour.\n\n{link}\n\nIf you did not ask for this, do nothing."
+  },
+  "security": {
+    "title": "Sign-in protection",
+    "twoFactor": "Sign-in with a code",
+    "offHint": "After the password, the CRM asks for a code from an app on your phone. Google Authenticator, Microsoft Authenticator or Passwords on iPhone will do.",
+    "password": "Your password",
+    "start": "Set up",
+    "step1": "1. Add the CRM to the app",
+    "step1Hint": "Open your authenticator app and scan the picture.",
+    "qrAlt": "QR code for the app",
+    "manual": "Setting up on this same phone? Enter the key by hand:",
+    "step2": "2. Save the backup codes",
+    "step2Hint": "Write them down or print them. Each works once if you lose your phone. They will not be shown again.",
+    "step3": "3. Enter the code from the app",
+    "code": "6-digit code",
+    "confirm": "Turn on",
+    "on": "Sign-in with a code is on",
+    "onHint": "To turn it off, enter your password. For a new phone, turn it off and set it up again.",
+    "disable": "Turn off"
   }
 }

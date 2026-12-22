@@ -10,10 +10,26 @@ export const env = {
   get appUrl() {
     return required("APP_URL").replace(/\/$/, "");
   },
-  get supabaseUrl() {
-    return required("SUPABASE_URL");
+  get databaseUrl() {
+    return required("DATABASE_URL");
   },
-  get supabaseKey() {
-    return required("SUPABASE_PUBLISHABLE_KEY");
+  get authDatabaseUrl() {
+    return required("AUTH_DATABASE_URL");
+  },
+  get authSecret() {
+    return required("AUTH_SECRET");
+  },
+  /** Without a mail server the site works, but cannot send password links. */
+  get smtpUrl() {
+    return process.env.SMTP_URL || null;
+  },
+  get mailFrom() {
+    return required("MAIL_FROM");
+  },
+  get openSignup() {
+    return process.env.SIGNUP === "open";
+  },
+  get setupToken() {
+    return process.env.SETUP_TOKEN || null;
   },
 };

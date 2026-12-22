@@ -6,22 +6,25 @@ import { Field } from "@/components/field";
 import { FormMessage } from "@/components/form-message";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
-import type { ErrorCode, FormState } from "@/server/result";
+import type { FormState } from "@/server/result";
 
-type FieldName = "name" | "email" | "password" | "newPassword";
+type FieldName = "name" | "email" | "password" | "newPassword" | "code";
 
-export function AuthForm({ action, fields, submit, next, initialError }: {
+export function AuthForm({ action, fields, submit, next, hidden }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   fields: FieldName[];
   submit: "login" | "signup" | "sendLink" | "setPassword";
   next?: string;
-  initialError?: ErrorCode;
+  hidden?: Record<string, string>;
 }) {
   const t = useTranslations("auth");
-  const [state, formAction] = useActionState(action, initialError ? { error: initialError } : {});
+  const [state, formAction] = useActionState(action, {});
   return (
     <form action={formAction} className="grid gap-4">
       {next && <input type="hidden" name="next" value={next} />}
+      {Object.entries(hidden ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       {fields.includes("name") && (
         <Field id="name" label={t("name")}>
           <Input id="name" name="name" autoComplete="name" required maxLength={200} />
@@ -46,9 +49,20 @@ export function AuthForm({ action, fields, submit, next, initialError }: {
             autoComplete="new-password"
             required
             minLength={8}
-            maxLength={72}
+            maxLength={128}
           />
         </Field>
+      )}
+      {fields.includes("code") && (
+        <>
+          <Field id="code" label={t("code")} hint={t("codeHint")}>
+            <Input id="code" name="code" autoComplete="one-time-code" autoCapitalize="none" autoFocus required maxLength={40} />
+          </Field>
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" name="trustDevice" className="size-5 accent-primary" />
+            {t("trustDevice")}
+          </label>
+        </>
       )}
       <FormMessage state={state} />
       <SubmitButton size="lg">{t(submit)}</SubmitButton>

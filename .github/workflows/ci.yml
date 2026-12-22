@@ -9,11 +9,6 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      SUPABASE_URL: http://127.0.0.1:54321
-      # The fixed key of every local Supabase, not a secret
-      SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
-      APP_URL: http://127.0.0.1:3100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,7 +17,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta
+      - run: npm run db:start
       - run: npm run test:db
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

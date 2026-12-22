@@ -4,9 +4,8 @@ import { CompanyForm } from "@/features/settings/company-form";
 import { requireCompany } from "@/server/context";
 
 export default async function CompanyPage() {
-  const { supabase, company } = await requireCompany(["owner"]);
-  const { data, error } = await supabase.from("companies").select("*").eq("id", company.id).single();
-  if (error) throw error;
+  const { db, company } = await requireCompany(["owner"]);
+  const data = await db((q) => q.selectFrom("companies").selectAll().where("id", "=", company.id).executeTakeFirstOrThrow());
   const t = await getTranslations("settings");
   return (
     <>

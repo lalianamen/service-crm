@@ -1,3 +1,5 @@
+import { DbError } from "@/lib/db";
+
 const KNOWN = [
   "not_found",
   "forbidden",
@@ -13,6 +15,9 @@ export type ErrorCode =
   | "unknown"
   | "wrong_credentials"
   | "weak_password"
+  | "wrong_password"
+  | "wrong_code"
+  | "signup_closed"
   | "email_taken"
   | "too_many_attempts"
   | "link_expired";
@@ -20,10 +25,13 @@ export type ErrorCode =
 export type FormState = { error?: ErrorCode; ok?: true; notice?: "check_email" };
 
 /** Turns a database error into a code the interface can translate. */
-export function errorCode(error: { message: string; code?: string }): ErrorCode {
+export function errorCode(error: unknown): ErrorCode {
+  if (!(error instanceof DbError)) {
+    console.error("error", error instanceof Error ? error.name : "unknown");
+    return "unknown";
+  }
   const known = KNOWN.find((k) => error.message === k);
   if (known) return known;
-  // Only the code goes to the log: messages may quote customer data.
-  console.error("database error", error.code ?? "no code");
+  console.error("database error", error.code);
   return "unknown";
 }

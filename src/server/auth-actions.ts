@@ -5,11 +5,13 @@ import { redirect } from "next/navigation";
 import { APIError } from "better-auth/api";
 import QRCode from "qrcode";
 import { safeNext, withNext } from "@/lib/paths";
+import { env } from "@/lib/env";
 import { codeSchema, currentPasswordSchema, emailSchema, loginSchema, passwordSchema, signupSchema } from "@/schemas/auth";
 import { allowAttempt, getAuth } from "./auth";
 import { COMPANY_COOKIE } from "./context";
 import { maySignUp } from "./invitations";
 import type { ErrorCode, FormState } from "./result";
+import { getSignInMethods } from "./sign-in-methods";
 
 function authError(error: unknown): ErrorCode {
   if (!(error instanceof APIError)) {
@@ -98,6 +100,79 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
     return { error: authError(error) };
   }
   redirect(next);
+}
+
+/**
+ * Sends the person to Google. One button both signs in and registers, but a new account
+ * appears only where the form with a password would be open too.
+ */
+export async function signInWithGoogle(_: FormState, form: FormData): Promise<FormState> {
+  const next = safeNext(form.get("next"));
+  const setup = form.get("setup");
+  let url: string | undefined;
+  try {
+    const ip = await visitor();
+    if (ip !== null && !(await allowAttempt("google", ip, 50, 15))) return { error: "too_many_attempts" };
+    const back = new URL(env.appUrl + withNext("/login", next));
+    if (typeof setup === "string") {
+      back.pathname = "/signup";
+      back.searchParams.set("setup", setup);
+    }
+    ({ url } = await getAuth().api.signInSocial({
+      body: {
+        provider: "google",
+        requestSignUp: await maySignUp(next, setup),
+        callbackURL: env.appUrl + next,
+        errorCallbackURL: back.href,
+      },
+      headers: await headers(),
+    }));
+  } catch (error) {
+    return { error: authError(error) };
+  }
+  if (!url) return { error: "google_failed" };
+  redirect(url);
+}
+
+/** The password is asked again, so an unlocked phone is not enough to change how the person signs in. */
+async function confirmPassword(form: FormData): Promise<ErrorCode | null> {
+  const input = currentPasswordSchema.safeParse(Object.fromEntries(form));
+  if (!input.success) return "wrong_password";
+  const auth = getAuth();
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return "invalid";
+  if (!(await mayTry("password", session.user.email, 10))) return "too_many_attempts";
+  await auth.api.verifyPassword({ body: input.data, headers: await headers() });
+  return null;
+}
+
+export async function connectGoogle(_: FormState, form: FormData): Promise<FormState> {
+  let url: string | undefined;
+  try {
+    const refused = await confirmPassword(form);
+    if (refused) return { error: refused };
+    const back = `${env.appUrl}/settings/security`;
+    ({ url } = await getAuth().api.linkSocialAccount({
+      body: { provider: "google", callbackURL: back, errorCallbackURL: back },
+      headers: await headers(),
+    }));
+  } catch (error) {
+    return { error: authError(error) };
+  }
+  if (!url) return { error: "google_failed" };
+  redirect(url);
+}
+
+export async function disconnectGoogle(_: FormState, form: FormData): Promise<FormState> {
+  try {
+    const refused = await confirmPassword(form);
+    if (refused) return { error: refused };
+    const { googleId } = await getSignInMethods();
+    if (googleId) await getAuth().api.unlinkAccount({ body: { accountId: googleId }, headers: await headers() });
+  } catch (error) {
+    return { error: authError(error) };
+  }
+  redirect("/settings/security");
 }
 
 export async function requestPasswordReset(_: FormState, form: FormData): Promise<FormState> {

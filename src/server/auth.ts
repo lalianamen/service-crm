@@ -25,7 +25,33 @@ function create() {
     database: { db: getDb(), type: "postgres" },
     user: { modelName: "users" },
     // People sign in again every 30 days. Pages cannot prolong a cookie, so nothing is prolonged silently.
-    session: { expiresIn: 60 * 60 * 24 * 30, disableSessionRefresh: true },
+    // freshAge 0: connecting and disconnecting Google asks for the password instead.
+    session: { expiresIn: 60 * 60 * 24 * 30, disableSessionRefresh: true, freshAge: 0 },
+    socialProviders: env.google
+      ? {
+          google: {
+            ...env.google,
+            // Lets a person with several Google accounts pick one.
+            prompt: "select_account",
+            // Registration stays closed: signInWithGoogle opens it after its own check.
+            disableImplicitSignUp: true,
+            mapProfileToUser: () => ({ image: undefined }),
+          },
+        }
+      : {},
+    account: {
+      accountLinking: {
+        // A Google account is joined to an existing one only by its signed-in owner, in the settings.
+        disableImplicitLinking: true,
+        allowDifferentEmails: true,
+      },
+    },
+    databaseHooks: {
+      // The site never calls Google on a person's behalf, so their tokens are not kept.
+      account: { create: { before: async (account) => ({ data: { ...account, ...NO_TOKENS } }) },
+        update: { before: async (account) => ({ data: { ...account, ...NO_TOKENS } }) } },
+    },
+    onAPIError: { errorURL: `${env.appUrl}/login` },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
@@ -56,8 +82,10 @@ function create() {
   });
 }
 
+const NO_TOKENS = { accessToken: null, refreshToken: null, idToken: null };
+
 let auth: ReturnType<typeof create> | undefined;
-/** Called only from the server. Its HTTP interface is deliberately not published. */
+/** Called only from the server. Of its HTTP interface only the return from Google is published. */
 export const getAuth = () => (auth ??= create());
 
 /** Counts an attempt and says whether it is still within the limit. */

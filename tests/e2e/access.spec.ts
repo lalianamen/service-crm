@@ -115,10 +115,10 @@ test("a forgotten password is replaced through the emailed link", async ({ page,
 test("with sign-in by code on, the password alone is not enough", async ({ page }) => {
   const email = await registerWithCompany(page, "Осторожный", "Под защитой");
   await page.getByRole("link", { name: /Включите вход с кодом/ }).click();
-  await page.getByLabel("Ваш пароль").fill("wrong-password");
+  await page.locator("#password").fill("wrong-password");
   await page.getByRole("button", { name: "Настроить" }).click();
   await expect(page.getByText("Неверный пароль")).toBeVisible();
-  await page.getByLabel("Ваш пароль").fill(PASSWORD);
+  await page.locator("#password").fill(PASSWORD);
   await page.getByRole("button", { name: "Настроить" }).click();
   const secret = await page.locator("code").innerText();
   const spare = await page.getByRole("list", { name: /запасные коды/ }).getByRole("listitem").first().innerText();

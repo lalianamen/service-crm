@@ -19,6 +19,10 @@ export type ErrorCode =
   | "wrong_code"
   | "signup_closed"
   | "email_taken"
+  | "google_failed"
+  | "google_no_account"
+  | "google_not_connected"
+  | "google_taken"
   | "too_many_attempts"
   | "link_expired";
 

@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
@@ -11,6 +12,9 @@ const env = (p: number) => ({
   AUTH_SECRET: "test-secret-only-for-the-local-database",
   SMTP_URL: "smtp://127.0.0.1:54331",
   MAIL_FROM: "Service CRM <no-reply@example.com>",
+  GOOGLE_CLIENT_ID: "test-client",
+  GOOGLE_CLIENT_SECRET: "test-client-secret",
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL("tests/e2e/fake-google.mjs")}`,
 });
 
 export default defineConfig({

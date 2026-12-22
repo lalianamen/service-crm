@@ -19,6 +19,11 @@ export const env = {
   get authSecret() {
     return required("AUTH_SECRET");
   },
+  /** Without the keys from Google the site works, but has no Google button. */
+  get google() {
+    const [clientId, clientSecret] = [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET];
+    return clientId && clientSecret ? { clientId, clientSecret } : null;
+  },
   /** Without a mail server the site works, but cannot send password links. */
   get smtpUrl() {
     return process.env.SMTP_URL || null;

@@ -6,6 +6,7 @@ import { HistoryList } from "@/features/customers/history-list";
 import { customerListSchema } from "@/schemas/customer";
 import { requireCompany } from "@/server/context";
 import { getHistory, listCustomers } from "@/server/customers";
+import { getSignInMethods } from "@/server/sign-in-methods";
 
 export default async function HomePage() {
   const { company, user } = await requireCompany();
@@ -19,7 +20,8 @@ export default async function HomePage() {
       </>
     );
 
-  const [all, needsDetails, events] = await Promise.all([
+  const [methods, all, needsDetails, events] = await Promise.all([
+    getSignInMethods(),
     listCustomers(customerListSchema.parse({})),
     listCustomers(customerListSchema.parse({ filter: "needs_details" })),
     getHistory(undefined, 10),
@@ -29,7 +31,7 @@ export default async function HomePage() {
     <>
       <PageHeader title={title} />
       <div className="grid gap-4">
-        {!user.twoFactor && (
+        {!user.twoFactor && methods.password && (
           <Link href="/settings/security" className={card}>
             <span className="font-semibold">{t("home.protect")}</span>
             <span className="text-sm text-muted-foreground">{t("home.protectHint")}</span>

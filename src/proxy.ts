@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password", "/login/", "/invite/"];
+const PUBLIC = ["/login", "/signup", "/forgot-password", "/reset-password", "/login/", "/invite/", "/api/auth/callback/google"];
 
 /**
  * Sends people without a session cookie to the login page and back to where they were going.

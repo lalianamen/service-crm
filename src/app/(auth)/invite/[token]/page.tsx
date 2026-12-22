@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { buttonClass } from "@/components/ui/button";
 import { AcceptForm } from "@/features/auth/accept-form";
+import { GoogleButton } from "@/features/auth/google-button";
+import { env } from "@/lib/env";
 import { withNext } from "@/lib/paths";
 import { getUser } from "@/server/context";
 import { previewInvitation } from "@/server/invitations";
@@ -37,6 +39,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
       ) : (
         <>
           <p>{t("invite.needAccount")}</p>
+          {env.google && <GoogleButton next={here} />}
           <Link href={withNext("/signup", here)} className={buttonClass({ size: "lg" })}>
             {t("auth.signup")}
           </Link>

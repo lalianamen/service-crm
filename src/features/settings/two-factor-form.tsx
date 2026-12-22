@@ -8,15 +8,7 @@ import { FormMessage } from "@/components/form-message";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { confirmTwoFactor, disableTwoFactor, startTwoFactor } from "@/server/auth-actions";
-
-function PasswordField() {
-  const t = useTranslations("security");
-  return (
-    <Field id="password" label={t("password")}>
-      <Input id="password" name="password" type="password" autoComplete="current-password" required />
-    </Field>
-  );
-}
+import { PasswordField } from "./password-field";
 
 export function TwoFactorSetup() {
   const t = useTranslations("security");
@@ -26,7 +18,7 @@ export function TwoFactorSetup() {
     return (
       <form action={startAction} className="grid gap-4">
         <p className="text-muted-foreground">{t("offHint")}</p>
-        <PasswordField />
+        <PasswordField id="password" />
         <FormMessage state={start} />
         <SubmitButton>{t("start")}</SubmitButton>
       </form>
@@ -72,7 +64,7 @@ export function TwoFactorDisable() {
         {t("on")}
       </p>
       <p className="text-muted-foreground">{t("onHint")}</p>
-      <PasswordField />
+      <PasswordField id="password" />
       <FormMessage state={state} />
       <SubmitButton variant="outline">{t("disable")}</SubmitButton>
     </form>

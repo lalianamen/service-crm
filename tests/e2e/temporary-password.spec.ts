@@ -35,7 +35,8 @@ test("the temporary password only lets the owner choose their own", async ({ pag
   await expect(page.getByText("Это временный пароль")).toBeVisible();
   await save(PASSWORD);
   await expect(page.getByRole("heading", { name: "Здравствуйте, Владелец" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Готовая компания/ })).toBeVisible();
+  await page.goto("/settings/company");
+  await expect(page.getByLabel("Название", { exact: true })).toHaveValue("Готовая компания");
   await page.goto("/new-password");
   await expect(page.getByRole("heading", { name: "Здравствуйте, Владелец" })).toBeVisible();
 
@@ -49,7 +50,7 @@ test("the temporary password only lets the owner choose their own", async ({ pag
   await useGoogle(thief, { sub: randomUUID(), email, name: "Владелец" });
   await thief.goto("/login");
   await thief.getByRole("button", { name: "Продолжить с Google" }).click();
-  await expect(thief.getByRole("button", { name: /Готовая компания/ })).toBeVisible();
+  await expect(thief.getByRole("heading", { name: "Здравствуйте, Владелец" })).toBeVisible();
 
   // a lost phone is signed out from another device
   await page.goto("/settings/security");

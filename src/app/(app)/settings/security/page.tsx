@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { PageHeader, Panel } from "@/components/panel";
+import { SubmitButton } from "@/components/submit-button";
 import { GoogleForm } from "@/features/settings/google-form";
 import { TwoFactorDisable, TwoFactorSetup } from "@/features/settings/two-factor-form";
 import { env } from "@/lib/env";
+import { logoutEverywhere } from "@/server/auth-actions";
 import { requireCompany } from "@/server/context";
 import { getSignInMethods, googleError } from "@/server/sign-in-methods";
 
@@ -36,6 +38,12 @@ export default async function SecurityPage({ searchParams }: PageProps<"/setting
             <Panel title={t("twoFactor")}>{user.twoFactor ? <TwoFactorDisable /> : <TwoFactorSetup />}</Panel>
           </>
         )}
+        <Panel title={t("devices")}>
+          <form action={logoutEverywhere} className="grid gap-4">
+            <p className="text-muted-foreground">{t("devicesHint")}</p>
+            <SubmitButton variant="outline">{t("logoutEverywhere")}</SubmitButton>
+          </form>
+        </Panel>
       </div>
     </>
   );

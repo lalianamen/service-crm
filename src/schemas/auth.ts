@@ -10,6 +10,7 @@ export const signupSchema = z.object({
 });
 export const emailSchema = z.object({ email });
 export const passwordSchema = z.object({ password: z.string().min(8).max(128) });
+export const ownPasswordSchema = passwordSchema.extend({ repeatPassword: z.string().max(200) });
 export const currentPasswordSchema = z.object({ password: z.string().min(1).max(200) });
 export const codeSchema = z.object({
   // "123 456" from the phone, or a spare code such as "aBcDe-12345"

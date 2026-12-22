@@ -10,9 +10,13 @@ export type Role = MemberRole;
 export const COMPANY_COOKIE = "crm_company";
 export const MANAGERS: Role[] = ["owner", "office"];
 
+export const getSession = cache(async () => getAuth().api.getSession({ headers: await headers() }));
+
+/** The signed-in person. Pages and actions learn about them only here, so a temporary password opens none of them. */
 export const getUser = cache(async () => {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  const session = await getSession();
   if (!session) return null;
+  if (session.user.temporaryPasswordUntil) redirect("/new-password");
   const { id, email, name, twoFactorEnabled } = session.user;
   return { id, email, name, twoFactor: Boolean(twoFactorEnabled) };
 });

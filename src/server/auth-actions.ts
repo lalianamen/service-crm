@@ -6,9 +6,9 @@ import { APIError } from "better-auth/api";
 import QRCode from "qrcode";
 import { safeNext, withNext } from "@/lib/paths";
 import { env } from "@/lib/env";
-import { codeSchema, currentPasswordSchema, emailSchema, loginSchema, passwordSchema, signupSchema } from "@/schemas/auth";
+import { codeSchema, currentPasswordSchema, emailSchema, loginSchema, ownPasswordSchema, passwordSchema, signupSchema } from "@/schemas/auth";
 import { allowAttempt, getAuth } from "./auth";
-import { COMPANY_COOKIE } from "./context";
+import { COMPANY_COOKIE, getSession } from "./context";
 import { maySignUp } from "./invitations";
 import type { ErrorCode, FormState } from "./result";
 import { getSignInMethods } from "./sign-in-methods";
@@ -30,6 +30,8 @@ function authError(error: unknown): ErrorCode {
     case "USER_ALREADY_EXISTS":
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
       return "email_taken";
+    case "TEMPORARY_PASSWORD_EXPIRED":
+      return "temporary_password_expired";
     case "INVALID_CODE":
     case "INVALID_BACKUP_CODE":
       return "wrong_code";
@@ -168,7 +170,12 @@ export async function disconnectGoogle(_: FormState, form: FormData): Promise<Fo
     const refused = await confirmPassword(form);
     if (refused) return { error: refused };
     const { googleId } = await getSignInMethods();
-    if (googleId) await getAuth().api.unlinkAccount({ body: { accountId: googleId }, headers: await headers() });
+    const session = await getSession();
+    if (googleId && session) {
+      await getAuth().api.unlinkAccount({ body: { accountId: googleId }, headers: await headers() });
+      // otherwise the next press of the Google button would connect it again
+      await (await getAuth().$context).internalAdapter.updateUser(session.user.id, { emailVerified: false });
+    }
   } catch (error) {
     return { error: authError(error) };
   }
@@ -199,6 +206,29 @@ export async function setPassword(_: FormState, form: FormData): Promise<FormSta
     return { error: authError(error) };
   }
   redirect("/login?notice=password_changed");
+}
+
+/** The first sign-in with a temporary password: it is replaced with the person's own. */
+export async function replaceTemporaryPassword(_: FormState, form: FormData): Promise<FormState> {
+  const input = ownPasswordSchema.safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "weak_password" };
+  const { password, repeatPassword } = input.data;
+  if (password !== repeatPassword) return { error: "passwords_differ" };
+  try {
+    const session = await getSession();
+    // Without the mark this would be a way to change a password without knowing the old one.
+    if (!session?.user.temporaryPasswordUntil) return { error: "invalid" };
+    const { password: passwords, internalAdapter } = await getAuth().$context;
+    const account = (await internalAdapter.findAccounts(session.user.id)).find((a) => a.providerId === "credential");
+    if (account?.password && (await passwords.verify({ hash: account.password, password }))) return { error: "same_password" };
+    await internalAdapter.updatePassword(session.user.id, await passwords.hash(password));
+    await internalAdapter.updateUser(session.user.id, { temporaryPasswordUntil: null });
+    // whoever else has used the temporary password is out
+    await getAuth().api.revokeOtherSessions({ headers: await headers() });
+  } catch (error) {
+    return { error: authError(error) };
+  }
+  redirect("/");
 }
 
 export type TwoFactorState = FormState & { setup?: { qr: string; secret: string; backupCodes: string[] } };
@@ -259,4 +289,10 @@ export async function logout() {
   await getAuth().api.signOut({ headers: await headers() });
   (await cookies()).delete(COMPANY_COOKIE);
   redirect("/login");
+}
+
+/** For a lost phone: every device, this one too, has to sign in again. */
+export async function logoutEverywhere() {
+  await getAuth().api.revokeSessions({ headers: await headers() });
+  await logout();
 }

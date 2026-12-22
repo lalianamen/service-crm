@@ -8,14 +8,16 @@ import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import type { FormState } from "@/server/result";
 
-type FieldName = "name" | "email" | "password" | "newPassword" | "code";
+type FieldName = "name" | "email" | "password" | "newPassword" | "repeatPassword" | "code";
 
-export function AuthForm({ action, fields, submit, next, hidden }: {
+export function AuthForm({ action, fields, submit, next, hidden, username }: {
   action: (state: FormState, form: FormData) => Promise<FormState>;
   fields: FieldName[];
   submit: "login" | "signup" | "sendLink" | "setPassword";
   next?: string;
   hidden?: Record<string, string>;
+  /** Tells the password manager of the phone whose password this is. */
+  username?: string;
 }) {
   const t = useTranslations("auth");
   const [state, formAction] = useActionState(action, {});
@@ -25,6 +27,7 @@ export function AuthForm({ action, fields, submit, next, hidden }: {
       {Object.entries(hidden ?? {}).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
+      {username && <input type="email" name="username" autoComplete="username" value={username} readOnly hidden />}
       {fields.includes("name") && (
         <Field id="name" label={t("name")}>
           <Input id="name" name="name" autoComplete="name" required maxLength={200} />
@@ -51,6 +54,11 @@ export function AuthForm({ action, fields, submit, next, hidden }: {
             minLength={8}
             maxLength={128}
           />
+        </Field>
+      )}
+      {fields.includes("repeatPassword") && (
+        <Field id="repeat-password" label={t("repeatPassword")}>
+          <Input id="repeat-password" name="repeatPassword" type="password" autoComplete="new-password" required maxLength={128} />
         </Field>
       )}
       {fields.includes("code") && (

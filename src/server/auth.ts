@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { getTranslations } from "next-intl/server";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { Kysely, PostgresDialect, sql } from "kysely";
@@ -10,7 +11,7 @@ import { newPool } from "@/lib/db";
 import { env } from "@/lib/env";
 import { sendMail } from "@/lib/mail";
 
-type AuthDb = { users: { id: string } };
+type AuthDb = { users: { id: string; temporaryPasswordUntil: Date | null } };
 
 let db: Kysely<AuthDb> | undefined;
 /** A separate database login: the rest of the site cannot read passwords and sessions. */
@@ -23,10 +24,14 @@ function create() {
     baseURL: env.appUrl,
     secret: env.authSecret,
     database: { db: getDb(), type: "postgres" },
-    user: { modelName: "users" },
-    // People sign in again every 30 days. Pages cannot prolong a cookie, so nothing is prolonged silently.
+    user: {
+      modelName: "users",
+      // "input: false": nobody can send this value from outside
+      additionalFields: { temporaryPasswordUntil: { type: "date", required: false, input: false } },
+    },
+    // A phone or a computer stays signed in for a year. A lost one is signed out in the settings.
     // freshAge 0: connecting and disconnecting Google asks for the password instead.
-    session: { expiresIn: 60 * 60 * 24 * 30, disableSessionRefresh: true, freshAge: 0 },
+    session: { expiresIn: 60 * 60 * 24 * 365, disableSessionRefresh: true, freshAge: 0 },
     socialProviders: env.google
       ? {
           google: {
@@ -41,12 +46,27 @@ function create() {
       : {},
     account: {
       accountLinking: {
-        // A Google account is joined to an existing one only by its signed-in owner, in the settings.
-        disableImplicitLinking: true,
+        // A Google account joins an existing one by itself only when the email is proven on both sides.
+        // Otherwise its signed-in owner connects it in the settings.
+        requireLocalEmailVerified: true,
         allowDifferentEmails: true,
       },
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (session, context) => {
+            if (context?.path !== "/sign-in/email") return;
+            const user = await getDb()
+              .selectFrom("users")
+              .select("temporaryPasswordUntil")
+              .where("id", "=", session.userId)
+              .executeTakeFirst();
+            if (user?.temporaryPasswordUntil && user.temporaryPasswordUntil <= new Date())
+              throw new APIError("FORBIDDEN", { code: "TEMPORARY_PASSWORD_EXPIRED" });
+          },
+        },
+      },
       // The site never calls Google on a person's behalf, so their tokens are not kept.
       account: { create: { before: async (account) => ({ data: { ...account, ...NO_TOKENS } }) },
         update: { before: async (account) => ({ data: { ...account, ...NO_TOKENS } }) } },

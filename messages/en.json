@@ -85,7 +85,10 @@
     "signupClosed": "Registration is closed. Ask the owner for an invitation link.",
     "passwordChanged": "Password changed. Sign in with the new one.",
     "google": "Continue with Google",
-    "or": "or"
+    "or": "or",
+    "ownPasswordTitle": "Choose your own password",
+    "ownPasswordHint": "You signed in with a temporary password. Replace it with your own to open the CRM.",
+    "repeatPassword": "Password again"
   },
   "welcome": {
     "title": "Create your company",
@@ -364,7 +367,10 @@
     "google_failed": "Google did not confirm the sign-in. Try again",
     "google_no_account": "This Google account has no access here. Ask the owner for an invitation link",
     "google_not_connected": "There is already an account with this email, and it uses a password. Sign in, then connect Google in the settings under sign-in protection",
-    "google_taken": "This Google account is already connected to another person"
+    "google_taken": "This Google account is already connected to another person",
+    "passwords_differ": "The passwords do not match. Type them again",
+    "same_password": "This is the temporary password. Choose another one",
+    "temporary_password_expired": "The temporary password has expired. Ask for a new one"
   },
   "mail": {
     "resetSubject": "New password for Service CRM",
@@ -394,6 +400,9 @@
     "googleOnHint": "Signing in with Google does not ask for the password or the CRM code. To disconnect it, enter your password.",
     "googleDisconnect": "Disconnect Google",
     "googleOnly": "You sign in with Google ({email}). You have no password in the CRM, so what matters is protecting the Google account itself.",
-    "googleTwoStep": "Turn on 2-Step Verification in Google"
+    "googleTwoStep": "Turn on 2-Step Verification in Google",
+    "devices": "Your devices",
+    "devicesHint": "A phone or a computer stays signed in for a year. If a phone is lost, sign out on all devices at once, then sign in again on yours.",
+    "logoutEverywhere": "Sign out on all devices"
   }
 }

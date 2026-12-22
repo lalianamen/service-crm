@@ -1,0 +1,13 @@
+import { getTranslations } from "next-intl/server";
+import { AuthForm } from "@/features/auth/auth-form";
+import { setPassword } from "@/server/auth-actions";
+
+export default async function ResetPasswordPage() {
+  const t = await getTranslations("auth");
+  return (
+    <>
+      <h1 className="text-2xl font-semibold">{t("newPasswordTitle")}</h1>
+      <AuthForm action={setPassword} fields={["newPassword"]} submit="setPassword" />
+    </>
+  );
+}

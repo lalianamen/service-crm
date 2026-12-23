@@ -111,6 +111,12 @@ function Sheet({ snapshot: s, logo }: { snapshot: Snapshot; logo: string | null 
           </View>
         ) : null}
         {s.thanks ? <Text style={{ marginTop: 14 }}>{s.thanks}</Text> : null}
+        {s.issuer.papers ? (
+          <View style={{ marginTop: 14, paddingTop: 6, borderTopWidth: 1, borderColor: "#cfd9de" }} wrap={false}>
+            <Text style={[c.small, c.bold, { fontSize: 8 }]}>License and insurance</Text>
+            {s.issuer.papers.map((line, i) => <Text key={i} style={[c.small, { fontSize: 8 }]}>{line}</Text>)}
+          </View>
+        ) : null}
         <View style={c.foot} fixed>
           <Text>{titleOf(s)}, {s.issuer.name}</Text>
           <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />

@@ -19,7 +19,7 @@ export const snapshotSchema = z.object({
   issuer: z.object({
     name: z.string(), legal_name: z.string(), address: z.string(), phone: z.string(), email: z.string(), website: z.string(),
     license: z.string(), logo_id: z.string().nullable(),
-    /** Insurance, bonds and more licenses the owner chose to show, ready to print. Absent when there are none. */
+    /** Licenses, insurance and bonds a customer may check, a line for each. Absent when there are none. */
     papers: z.array(z.string()).optional(),
   }),
   customer: z.object({ name: z.string(), address: z.string(), phone: z.string(), email: z.string() }),

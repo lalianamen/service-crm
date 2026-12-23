@@ -65,7 +65,7 @@ export function CredentialForm({ kind, owner, requestId, credential }: {
       <Field id="note" label={t("note")} hint={t("noteHint")} className="md:col-span-2"><Textarea id="note" name="note" maxLength={2000} defaultValue={credential?.note} /></Field>
       {kind !== "certificate" && (
         <label className="flex min-h-11 items-center gap-3 md:col-span-2">
-          <input type="checkbox" name="show_customer" defaultChecked={credential ? credential.show_customer : kind === "license"} className="size-5 shrink-0 accent-primary" />
+          <input type="checkbox" name="show_customer" defaultChecked={credential ? credential.show_customer : kind !== "other"} className="size-5 shrink-0 accent-primary" />
           <span>{t("show")}<span className="block text-sm text-muted-foreground">{t("showHint")}</span></span>
         </label>
       )}

@@ -1509,7 +1509,7 @@
   },
   "credentials": {
     "title": "Licenses, insurance, bonds",
-    "hint": "Fill in only what you have. A reminder appears on the home page 60 days before something ends.",
+    "hint": "Fill in only what you have. A reminder appears on the home page 60 days before something ends. What has ended is not printed in new documents.",
     "kinds": {
       "license": "License",
       "insurance": "Insurance",
@@ -1542,7 +1542,7 @@
     "note": "Note",
     "noteHint": "Customers do not see it",
     "show": "Show to customers",
-    "showHint": "A line in estimates and invoices, under the company name",
+    "showHint": "A line at the end of estimates and invoices: what it is, the company, the number and the date. Customers do not see the limit or the note.",
     "shown": "Customers see it",
     "save": "Save",
     "until": "until {date}",

@@ -105,6 +105,12 @@ export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot
       {s.kind === "estimate" && s.valid_until && <p className="mt-6 text-sm text-[#51646f]">Prices are valid until {day(s.valid_until)}.</p>}
       {s.terms && <div className="mt-6 text-sm"><p className="font-semibold">Terms</p><p className="break-words whitespace-pre-line text-[#51646f]">{s.terms}</p></div>}
       {s.thanks && <p className="mt-6 break-words whitespace-pre-line">{s.thanks}</p>}
+      {s.issuer.papers && (
+        <div className="mt-6 border-t pt-3 text-xs text-[#51646f] print:break-inside-avoid">
+          <p className="font-semibold">License and insurance</p>
+          {s.issuer.papers.map((line, i) => <p key={i} className="break-words">{line}</p>)}
+        </div>
+      )}
     </article>
   );
 }

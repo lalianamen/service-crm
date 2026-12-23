@@ -8,7 +8,7 @@ export const companyKinds = ["license", "insurance", "bond", "other"] as const;
 
 /** What is asked for each kind, in this order. */
 export const credentialFields = {
-  license: ["name", "paper_number", "class", "expires_on"],
+  license: ["name", "paper_number", "class", "starts_on", "expires_on"],
   insurance: ["name", "provider", "paper_number", "starts_on", "expires_on", "amount_cents"],
   bond: ["provider", "paper_number", "amount_cents", "expires_on"],
   other: ["name", "paper_number", "provider", "starts_on", "expires_on"],

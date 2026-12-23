@@ -3,13 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { sql } from "kysely";
 import { z } from "zod";
 import { active, type Shows } from "@/domain/blocks";
-import { calculate, formatCents, lineTotal, type Discount, type Line } from "@/domain/money";
+import { calculate, lineTotal, type Discount, type Line } from "@/domain/money";
 import { asUser, type Db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { formatPhone } from "@/lib/phone";
 import { snapshotSchema, type Snapshot } from "@/schemas/document";
 import type { ItemKind } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
+import { todayIn } from "./invoices";
 
 export const LINK_DAYS = 180;
 
@@ -25,27 +26,31 @@ export async function getIssuers() {
   return [company, ...added, ...others].map(({ id, name }) => ({ id, name }));
 }
 
-type Paper = { kind: string; name: string; paper_number: string; class: string; provider: string; amount_cents: number | null; expires_on: string | null };
-const numberOf = (x: Paper) => (x.class ? `${x.paper_number} (${x.class})` : x.paper_number);
-/** One line under the name of the company, in English like the whole document. */
-function paperLine(x: Paper) {
+type Paper = { kind: string; name: string; paper_number: string; class: string; provider: string; expires_on: string | null };
+const numberOf = (x: Paper) => (x.class && x.paper_number ? `${x.paper_number} (${x.class})` : x.paper_number || x.class);
+/** Classes of the California contractors board: only its licenses can be checked on its site. */
+const CSLB_CLASS = /^(A|B|B-?2|C-?\d{1,2}|D-?\d{1,2})$/i;
+/** One line at the end of the document, in English like all of it: enough to check the paper with the one who gave it. */
+function paperLine(x: Paper, state: string | null) {
   const name = x.name || { license: "License", insurance: "Insurance", bond: "Bond" }[x.kind] || "";
-  const number = x.paper_number || x.class ? numberOf(x).trim() : "";
+  const number = numberOf(x) && `${x.kind === "insurance" ? "policy " : ""}${x.paper_number ? "#" : ""}${numberOf(x)}`;
   return [
-    [name, number && (x.kind === "insurance" ? `policy #${number}` : x.paper_number ? `#${number}` : number)].filter(Boolean).join(" "), x.provider,
-    x.amount_cents !== null && `${x.kind === "insurance" ? "limit " : ""}${formatCents(x.amount_cents)}`,
+    ...(x.kind === "insurance" ? [name, x.provider, number] : [[name, number].filter(Boolean).join(" "), x.provider]),
     x.expires_on && `valid until ${new Date(`${x.expires_on}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })}`,
+    x.kind === "license" && x.paper_number && state?.toUpperCase() === "CA" && x.class.split(/[\s,/]+/).some((c) => CSLB_CLASS.test(c)) && "check it at cslb.ca.gov",
   ].filter(Boolean).join(", ");
 }
 
 export async function issuerOf(q: Db, id: string) {
   const c = await q.selectFrom("companies").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
   const shown = await q
-    .selectFrom("credentials").select(["kind", "name", "paper_number", "class", "provider", "amount_cents", "expires_on"])
+    .selectFrom("credentials").select(["kind", "name", "paper_number", "class", "provider", "expires_on"])
     .where("issuer_id", "=", id).where("deleted_at", "is", null).where("show_customer", "=", true)
+    // what has ended is not shown to a customer; the owner is reminded on the home page
+    .where((e) => e.or([e("expires_on", "is", null), e("expires_on", ">=", todayIn(c.timezone))]))
     .orderBy("created_at").orderBy("id").execute();
   const license = shown.find((x) => x.kind === "license" && x.paper_number);
-  const papers = shown.filter((x) => x !== license).map(paperLine);
+  const papers = shown.map((x) => paperLine(x, c.state)).filter(Boolean);
   return {
     issuer: {
       name: c.name, legal_name: c.legal_name ?? "", address: addressLine(c), phone: c.phone ? formatPhone(c.phone) : "", email: c.email ?? "",

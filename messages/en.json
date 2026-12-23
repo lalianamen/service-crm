@@ -45,7 +45,11 @@
     "language": "Language",
     "clear": "Remove",
     "apply": "Show",
-    "search": "Search"
+    "search": "Search",
+    "leaveTitle": "Leave without saving?",
+    "leaveHint": "What you typed on this page is not saved yet and will be lost.",
+    "stay": "Stay",
+    "leave": "Leave"
   },
   "roles": {
     "owner": "Owner",

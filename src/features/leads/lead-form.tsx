@@ -14,6 +14,7 @@ export function LeadForm({ requestId }: { requestId: string }) {
   const [state, action] = useActionState(saveLead, {});
   return (
     <form
+      data-guard
       // a refusal must not empty the form
       onSubmit={(e) => {
         e.preventDefault();

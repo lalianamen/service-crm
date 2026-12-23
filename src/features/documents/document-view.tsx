@@ -55,7 +55,7 @@ export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot
         </ul>
       )}
       {s.options.map((option, n) => (
-        <section key={option.id} id={many ? `option-${n + 1}` : undefined} className={cn("mt-6 scroll-mt-24", many && "rounded-xl border p-4 print:break-inside-avoid")} aria-label={option.name || `Option ${n + 1}`}>
+        <section key={option.id} id={many ? `option-${n + 1}` : undefined} className={cn("mt-6", many && "rounded-xl border p-4 print:break-inside-avoid")} aria-label={option.name || `Option ${n + 1}`}>
           {many && <h3 className="mb-3 text-xl font-semibold break-words">{option.name || `Option ${n + 1}`}</h3>}
           {itemKinds.map((kind) => {
             const items = option.items.filter((i) => i.kind === kind);

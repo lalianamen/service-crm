@@ -9,6 +9,7 @@ import { ChevronDown, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { AddressCredit } from "@/components/address-credit";
 import { Field } from "@/components/field";
+import { CancelLink } from "@/features/shell/back-link";
 import { FormMessage } from "@/components/form-message";
 import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
@@ -133,7 +134,7 @@ export function CustomerForm({ id, requestId, initial, payer, sources, addressSe
   const failed = formState.isSubmitted && !formState.isValid;
 
   return (
-    <form onSubmit={save(false)} noValidate className="grid gap-4">
+    <form onSubmit={save(false)} data-dirty={!leaving && formState.isDirty} noValidate className="grid gap-4">
       <Panel title={t("customerForm.who")}>
         <p className="mb-3 text-sm text-muted-foreground">{t("customerForm.minimum")}</p>
         <fieldset className="mb-4 grid grid-cols-2 gap-1 rounded-lg border p-1">
@@ -293,9 +294,7 @@ export function CustomerForm({ id, requestId, initial, payer, sources, addressSe
         <Button type="submit" size="lg" disabled={busy} className="flex-1 md:flex-none">
           {busy ? t("common.saving") : t("common.save")}
         </Button>
-        <Button type="button" variant="outline" size="lg" onClick={() => router.back()}>
-          {t("common.cancel")}
-        </Button>
+        <CancelLink>{t("common.cancel")}</CancelLink>
       </div>
     </form>
   );

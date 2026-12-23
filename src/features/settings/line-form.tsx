@@ -20,6 +20,7 @@ export function LineForm({ line }: { line: PhoneLine | null }) {
   const id = (name: string) => `${name}-${line?.id ?? "new"}`;
   return (
     <form
+      data-guard
       // a refusal must not empty the form
       onSubmit={(e) => {
         e.preventDefault();

@@ -39,7 +39,7 @@ export function CompanyForm({ company }: { company: Selectable<Companies> }) {
     );
   };
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form data-guard onSubmit={submit} className="grid gap-4">
       <Panel className="grid gap-4 md:grid-cols-2">
         {input("name", { required: true, maxLength: 200 })}
         {input("legal_name")}

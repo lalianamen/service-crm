@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
+import { BackToLogin } from "@/features/auth/back-to-login";
 import { GoogleButton, OrDivider } from "@/features/auth/google-button";
 import { env } from "@/lib/env";
 import { safeNext, withNext } from "@/lib/paths";
@@ -19,6 +20,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
   const open = await maySignUp(next, setup);
   return (
     <>
+      <BackToLogin href={withNext("/login", next)} />
       <h1 className="text-2xl font-semibold">{t("signupTitle")}</h1>
       {open ? (
         <>

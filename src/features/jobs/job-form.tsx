@@ -16,6 +16,7 @@ import { NativeSelect, NativeSelectOption as Option } from "@/components/ui/nati
 import { Textarea } from "@/components/ui/textarea";
 import { formatCents } from "@/domain/money";
 import { cn } from "@/lib/utils";
+import { CancelLink } from "@/features/shell/back-link";
 import { StreetField } from "@/features/customers/street-field";
 import { emptyOption, jobSchema, type JobData, type JobInput, type OptionInput } from "@/schemas/job";
 import { paymentMethods } from "@/schemas/document";
@@ -117,8 +118,9 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       setName(draft.customerName);
       setRestored(true);
     }
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const write = () => {
+      timer = undefined;
       if (!state.current.saved) writeDraft(draftKey, { requestId: state.current.requestId, customerName: state.current.name, data: form.getValues() });
     };
     const watching = form.subscribe({
@@ -130,6 +132,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
     });
     return () => {
       clearTimeout(timer);
+      if (timer) write();
       watching();
     };
   }, [draftKey, form]);
@@ -258,8 +261,9 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   const optionBroken = (n: number) => Boolean(formState.errors.options?.[n]);
   const sameplace = (p: Place) => p.street === place.street && p.unit === place.unit && p.zip === place.zip;
 
+  // a new form keeps its draft on the device, so leaving it loses nothing
   return (
-    <form onSubmit={save(false)} noValidate className="grid gap-4">
+    <form onSubmit={save(false)} data-dirty={!draftKey && !leaving && formState.isDirty} noValidate className="grid gap-4">
       {restored && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4 text-secondary-foreground">
           {t("jobs.draft")}
@@ -537,7 +541,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       {failed && <p role="alert" className="text-destructive">{t("customerForm.fixErrors")}</p>}
       <div className="flex gap-3">
         <Button type="submit" size="lg" disabled={busy} className="flex-1 md:flex-none">{busy ? t("common.saving") : t("common.save")}</Button>
-        <Button type="button" variant="outline" size="lg" onClick={() => router.back()}>{t("common.cancel")}</Button>
+        <CancelLink>{t("common.cancel")}</CancelLink>
       </div>
     </form>
   );

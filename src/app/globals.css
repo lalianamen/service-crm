@@ -75,7 +75,7 @@
   html {
     @apply font-sans;
     /* the header sticks to the top: whatever is scrolled to must stop below it */
-    scroll-padding-top: 5rem;
+    scroll-padding-top: 8rem;
   }
 }
 /* Room for the badge of the hosting, so that it never covers the menu or a button. */

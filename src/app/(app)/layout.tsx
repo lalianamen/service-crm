@@ -2,7 +2,9 @@ import { getTranslations } from "next-intl/server";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CompanySwitcher } from "@/features/shell/company-switcher";
+import { BackLink } from "@/features/shell/back-link";
 import { BottomNav, CreateButton, SideNav } from "@/features/shell/nav-links";
+import { UnsavedGuard } from "@/features/shell/unsaved-guard";
 import { requireCompany } from "@/server/context";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -21,7 +23,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur md:px-6 print:hidden">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur md:px-6 print:hidden">
+          <BackLink />
           <div className="min-w-0 max-w-[45%] md:hidden">
             <CompanySwitcher current={company.id} companies={companies} />
           </div>
@@ -39,6 +42,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
       </div>
+      <UnsavedGuard />
       <BottomNav role={company.role} />
     </div>
   );

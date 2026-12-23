@@ -1,15 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addCustomer, joinByLink, registerWithCompany } from "./helpers";
+import { addCustomer, addTyped, joinByLink, openLine, registerWithCompany } from "./helpers";
 
 const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 
-async function addItem(page: Page, group: string, search: string, name: string, price: string) {
-  const block = page.getByRole("group", { name: group, exact: true });
-  await block.getByRole("combobox", { name: search }).fill(name);
-  await page.getByRole("option", { name: `Добавить «${name}»` }).click();
-  await block.getByLabel("Цена, $").fill(price);
-  return block;
-}
 const save = (page: Page) => page.getByRole("button", { name: "Сохранить", exact: true }).first().click();
 async function recordPayment(page: Page, amount: string, method: string) {
   await page.getByText("Записать оплату", { exact: true }).first().click();
@@ -24,8 +17,8 @@ test("a job becomes an invoice, two part payments close it, a refund opens it ag
   const { page: tech } = await joinByLink(browser, page, "Сотрудник", "Тимур");
   await addCustomer(page, { name: "Глеб", phone: "3235550101" });
   await page.getByRole("link", { name: "Новая работа" }).click();
-  await addItem(page, "Работы", "Найти или вписать работу", "Install", "300");
-  const material = await addItem(page, "Материалы", "Найти или вписать материал", "Copper pipe", "100");
+  await addTyped(page, "Работы", "Install", "300");
+  const material = await addTyped(page, "Материалы", "Copper pipe", "100");
   await material.getByLabel("Supply", { exact: true }).fill("Secret Supply");
   await material.getByLabel("Закупка, $").fill("33.33");
   await page.getByRole("checkbox", { name: "Тимур" }).check();
@@ -36,7 +29,7 @@ test("a job becomes an invoice, two part payments close it, a refund opens it ag
   await page.getByRole("button", { name: "Выставить счёт" }).click();
   await expect(page.getByRole("heading", { name: "Счёт №1" })).toBeVisible();
   const sheet = page.getByRole("article");
-  await expect(sheet.getByRole("region", { name: "Services" })).toContainText("Install");
+  await expect(sheet.getByRole("region", { name: "Labor" })).toContainText("Install");
   await expect(sheet.getByRole("region", { name: "Materials" })).toContainText("$100.00");
   await expect(sheet).not.toContainText("Secret Supply");
   await expect(sheet).not.toContainText("33.33");
@@ -94,7 +87,7 @@ test("a finished job paid on the spot gets its invoice and payment by itself", a
   await expect(page.getByRole("heading", { name: "Инна" })).toBeVisible();
   const customer = page.url().split("/").at(-1);
   await page.goto(`/jobs/new?done=1&customer=${customer}`);
-  await addItem(page, "Работы", "Найти или вписать работу", "Repair", "120");
+  await addTyped(page, "Работы", "Repair", "120");
   await page.getByLabel("Оплата", { exact: true }).selectOption({ label: "Наличные" });
   await save(page);
   await expect(page.getByRole("link", { name: "Счёт №1" })).toBeVisible();
@@ -107,16 +100,19 @@ test("the customer approves one of two options on a phone, one job is made from 
   await registerWithCompany(page, "Тест", "Сметы Инк");
   await addCustomer(page, { name: "Анна", street: "10 Test St" });
   await page.getByRole("link", { name: "Новая смета" }).click();
+  await addTyped(page, "Работы", "Fix leak", "200");
+  // the plus on top makes the second option from the first one
+  await page.getByRole("button", { name: "Добавить вариант" }).click();
+  await page.getByRole("button", { name: "Скопировать «Option 1»" }).click();
+  await page.getByLabel("Название варианта").fill("New system");
+  await (await openLine(page, "Работы", "Fix leak")).getByLabel("Цена, $").fill("5000");
+  await page.getByRole("tab", { name: /Option 1/ }).click();
   await page.getByLabel("Название варианта").fill("Repair");
-  await addItem(page, "Работы", "Найти или вписать работу", "Fix leak", "200");
+  await expect(page.getByRole("tab", { name: "Repair $200.00" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "New system $5,000.00" })).toBeVisible();
   await save(page);
   await expect(page.getByRole("heading", { name: "Смета №1" })).toBeVisible();
   await expect(page.getByLabel("Email клиента")).toBeVisible();
-
-  await page.getByRole("link", { name: "Похожий вариант" }).click();
-  await page.getByLabel("Название варианта").fill("New system");
-  await page.getByRole("group", { name: "Работы", exact: true }).getByLabel("Цена, $").fill("5000");
-  await save(page);
   await expect(page.getByRole("heading", { name: "New system" })).toBeVisible();
 
   await page.getByRole("button", { name: "Получить ссылку" }).click();
@@ -149,14 +145,14 @@ test("changing a sent estimate asks for a new answer, an old one has expired", a
   await registerWithCompany(page, "Тест", "Правки Инк");
   await addCustomer(page, { name: "Олег" });
   await page.getByRole("link", { name: "Новая смета" }).click();
-  await addItem(page, "Работы", "Найти или вписать работу", "Fix leak", "200");
+  await addTyped(page, "Работы", "Fix leak", "200");
   await save(page);
   await page.getByRole("button", { name: "Получить ссылку" }).click();
   const link = await page.getByRole("textbox", { name: "Ссылка для клиента" }).inputValue();
   const guest = await (await browser.newContext()).newPage();
   await guest.goto(link);
   await page.getByRole("link", { name: "Изменить", exact: true }).click();
-  await page.getByRole("group", { name: "Работы", exact: true }).getByLabel("Цена, $").fill("300");
+  await (await openLine(page, "Работы", "Fix leak")).getByLabel("Цена, $").fill("300");
   await save(page);
   await expect(page.getByText("После отправки документ изменился.", { exact: false })).toBeVisible();
   await guest.getByRole("button", { name: "Approve" }).click();
@@ -173,14 +169,13 @@ test("changing a sent estimate asks for a new answer, an old one has expired", a
   await expect(guest.getByRole("button", { name: "Approve" })).toHaveCount(0);
 });
 
-test("a logo and an invoice in the name of another own company", async ({ page }) => {
+test("two companies over one base: the document changes its company and keeps its number", async ({ page }) => {
   await registerWithCompany(page, "Тест", "Первая Инк");
   await page.goto("/settings/companies");
-  await page.getByLabel("Название компании").fill("Вторая Инк");
-  await page.getByRole("button", { name: "Создать компанию" }).click();
-  await expect(page.getByRole("heading", { name: /Здравствуйте/ })).toBeVisible();
-  await page.goto("/settings/company");
+  await page.getByLabel("Название компании").first().fill("Вторая Инк");
+  await page.getByRole("button", { name: "Добавить компанию" }).click();
   await expect(page.getByLabel("Название", { exact: true })).toHaveValue("Вторая Инк");
+  await expect(page.getByLabel("Чем занимается")).toHaveCount(0);
   const png = await page.evaluate(() => {
     const c = document.createElement("canvas");
     c.width = 1200; c.height = 400;
@@ -190,19 +185,40 @@ test("a logo and an invoice in the name of another own company", async ({ page }
   });
   await page.getByLabel("Логотип").first().setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await expect(page.getByRole("img", { name: "Логотип" })).toBeVisible();
-
-  await page.getByRole("button", { name: /Вторая Инк/ }).first().click();
-  await page.getByRole("menuitem", { name: /Первая Инк/ }).click();
-  await addCustomer(page, { name: "Глеб" });
-  await page.getByRole("link", { name: "Новая работа" }).click();
-  await addItem(page, "Работы", "Найти или вписать работу", "Install", "300");
-  await save(page);
-  await page.getByRole("button", { name: "Выставить счёт" }).click();
-  await page.getByLabel("От имени").selectOption({ label: "Вторая Инк" });
+  await page.getByLabel("Телефон", { exact: true }).fill("213-555-0100");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByText("Сохранено")).toBeVisible();
+
+  // still the same base: the customer is made here and the first company is the current one
+  await addCustomer(page, { name: "Глеб" });
+  await page.getByRole("link", { name: "Новая смета" }).click();
+  await page.getByLabel("От какой компании").selectOption({ label: "Вторая Инк" });
+  await addTyped(page, "Работы", "Install", "300");
+  await save(page);
+  await expect(page.getByRole("heading", { name: "Смета №1" })).toBeVisible();
   const sheet = page.getByRole("article");
   await expect(sheet.getByText("Вторая Инк").first()).toBeVisible();
   await expect(sheet.locator("img")).toBeVisible();
+
+  // the invoice of the chosen option comes from the same company
+  await page.getByText("Клиент выбрал этот вариант").first().click();
+  await page.getByRole("button", { name: "Сразу выставить счёт" }).click();
+  await expect(page.getByRole("heading", { name: "Счёт №1" })).toBeVisible();
+  await expect(page.getByLabel("От какой компании")).toHaveValue(/.+/);
+  await expect(sheet.getByText("Вторая Инк").first()).toBeVisible();
+
+  // sent, then changed: the number stays, the sent copy too
+  await page.getByRole("button", { name: "Получить ссылку" }).click();
+  const link = await page.getByLabel("Ссылка для клиента").inputValue();
+  await page.getByLabel("От какой компании").selectOption({ label: "Первая Инк" });
+  await expect(sheet.getByText("Первая Инк").first()).toBeVisible();
+  await expect(sheet.locator("img")).toHaveCount(0);
+  await expect(sheet.getByRole("heading", { name: "Invoice #1" })).toBeVisible();
   const pdf = await page.request.get(`${page.url()}/pdf`);
   expect((await pdf.body()).length).toBeGreaterThan(5_000);
+  const sent = await (await page.request.get(link)).text();
+  expect(sent.includes("Вторая Инк")).toBe(true);
+  expect(sent.includes("Первая Инк")).toBe(false);
+  await page.getByRole("link", { name: /Работа №1/ }).click();
+  await expect(page.getByText("Компания: Вторая Инк → Первая Инк")).toBeVisible();
 });

@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Copy, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { AddressCredit } from "@/components/address-credit";
 import { Field } from "@/components/field";
@@ -14,27 +14,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption as Option } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { centsToInput, formatCents } from "@/domain/money";
+import { formatCents } from "@/domain/money";
+import { cn } from "@/lib/utils";
 import { StreetField } from "@/features/customers/street-field";
-import { itemKinds, jobSchema, type ItemInput, type ItemKind, type JobData, type JobInput } from "@/schemas/job";
+import { emptyOption, jobSchema, type JobData, type JobInput, type OptionInput } from "@/schemas/job";
 import { paymentMethods } from "@/schemas/document";
 import type { Duplicate } from "@/server/customer-actions";
 import { customerPlaces, saveJob, type AssetOption, type Place } from "@/server/job-actions";
 import { saveEstimate } from "@/server/estimate-actions";
-import type { Listed, PriceSuggestion } from "@/server/price";
+import type { Listed } from "@/server/price";
 import type { JobWords } from "@/server/jobs";
 import type { AssistantDraft } from "@/server/assistant-actions";
 import type { ErrorCode } from "@/server/result";
 import type { Template } from "@/server/templates";
 import type en from "../../../messages/en.json";
 import { ChosenCustomer, CustomerSearch } from "./customer-picker";
-import { AssistantPanel } from "./assistant-panel";
 import { ClashWarning, durationsWith } from "@/features/schedule/clash-warning";
 import { checkTime } from "@/server/schedule-actions";
 import type { Clash } from "@/server/schedule";
 import { readDraft, writeDraft } from "./draft";
-import { ItemRow } from "./item-row";
-import { ItemSearch } from "./item-search";
+import { OptionBlocks } from "./option-blocks";
 import { readTotals } from "./read-form";
 
 export type JobFormProps = {
@@ -56,21 +55,25 @@ export type JobFormProps = {
   callbackNumber?: number;
   /** Where an unsaved new job is kept on this device; null when there is nothing to keep. */
   draftKey: string | null;
-  /** The form makes an estimate instead of a job; `optionId` null adds an option. */
-  estimate?: { id: string | null; optionId: string | null; updatedAt: string | null };
+  /** The form makes an estimate instead of a job: several options, each with its own blocks. */
+  estimate?: { id: string | null; updatedAt: string | null };
+  /** Companies the estimate may come from. */
+  issuers?: { id: string; name: string }[];
+  /** The option to begin with. */
+  startOption?: number;
+  /** Where to go after saving, when it is not the page of the job or the estimate. */
+  backTo?: string;
 };
 
-const newItem = (kind: ItemKind, item: Partial<ItemInput> & { name: string }): ItemInput => ({
-  id: null, kind, description: "", quantity: "1", unit: "", price: "", cost: "", supplier: "", taxable: false,
-  price_item_id: null, save_to_price: false, children: [], ...item,
-});
+/** A part of the document that is filled once for all the options. */
+const Part = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section>
+    <h2 className="mb-2 font-semibold">{title}</h2>
+    {children}
+  </section>
+);
 
-const listedItem = (kind: ItemKind, item: PriceSuggestion) => newItem(kind, {
-  name: item.name, description: item.description, unit: item.unit, price: centsToInput(item.price_cents),
-  cost: centsToInput(item.cost_cents), supplier: item.suppliers[0]?.supplier ?? "", taxable: item.taxable, price_item_id: item.id,
-});
-
-export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, assistant, templates, words, callbackNumber, draftKey, estimate }: JobFormProps) {
+export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, assistant, templates, words, callbackNumber, draftKey, estimate, issuers = [], startOption = 0, backTo }: JobFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [requestId, setRequestId] = useState(firstRequestId);
@@ -84,16 +87,16 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   const [restored, setRestored] = useState(false);
   const form = useForm<JobInput, unknown, JobData>({ resolver: zodResolver(jobSchema), defaultValues: initial });
   const { register, control, setValue, getValues, formState } = form;
-  const items = useFieldArray({ control, name: "items", keyName: "key" });
+  const options = useFieldArray({ control, name: "options", keyName: "key" });
+  const [current, setCurrent] = useState(startOption);
+  const [addingOption, setAddingOption] = useState(false);
+  const watched = useWatch({ control, name: "options" });
   const customerId = useWatch({ control, name: "customer_id" });
   const newCustomer = useWatch({ control, name: "new_customer" });
   const place = useWatch({ control, name: "place" });
   const mode = useWatch({ control, name: "work_mode" });
   const [assetId, newAsset] = useWatch({ control, name: ["asset_id", "new_asset"] });
   const hasCustomer = Boolean(customerId || newCustomer);
-  const [watchedItems, discount, discountType, taxRate] = useWatch({ control, name: ["items", "discount", "discount_type", "tax_rate"] });
-  const totals = readTotals({ items: watchedItems, discount, discount_type: discountType, tax_rate: taxRate });
-  const showTax = taxRate.trim() !== "" && taxRate.trim() !== "0";
   // a choice made before the page's code is ready would be lost
   const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
   const busy = formState.isSubmitting || leaving;
@@ -198,32 +201,37 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
         await arriving.current;
         const data = getValues();
         const result = estimate
-          ? await saveEstimate({ ...estimate, requestId, ignoreDuplicates, data })
+          ? await saveEstimate({ id: estimate.id, updatedAt: estimate.updatedAt, requestId, ignoreDuplicates, data })
           : await saveJob({ id: job?.id ?? null, requestId, updatedAt: job?.updatedAt ?? null, ignoreDuplicates, data });
         if (result.status === "saved") {
           state.current.saved = true;
           if (draftKey) writeDraft(draftKey, null);
           setLeaving(true);
-          router.push(`/${estimate ? "estimates" : "jobs"}/${result.id}`);
+          router.push(backTo ?? `/${estimate ? "estimates" : "jobs"}/${result.id}`);
         } else if (result.status === "duplicates") setDuplicates(result.duplicates);
         else setError(result.error);
       } catch {
         // No connection: everything stays in the form, and the request id makes a retry safe.
         setError("unknown");
       }
+    }, (errors) => {
+      // the mistake may be in an option that is not on the screen
+      const n = getValues("options").findIndex((_, i) => errors.options?.[i]);
+      if (n >= 0 && !errors.options?.[current]) setCurrent(n);
     });
 
   const message = (field: FieldPath<JobInput>) => {
     const code = form.getFieldState(field, formState).error?.message;
     return code ? t(`fieldErrors.${code as keyof typeof en.fieldErrors}`) : undefined;
   };
-  const input = (field: FieldPath<JobInput>, label: string, { hint, className, ...props }: ComponentProps<"input"> & { hint?: string } = {}) => {
+  const input = (field: FieldPath<JobInput>, label: string, { hint, className, inputClass, ...props }: ComponentProps<"input"> & { hint?: string; inputClass?: string } = {}) => {
     const id = field.replaceAll(".", "-");
     const problem = message(field);
     return (
       <Field id={id} label={label} hint={hint} error={problem} className={className}>
         <Input
           id={id}
+          className={inputClass}
           autoComplete="off"
           aria-invalid={problem ? true : undefined}
           aria-describedby={problem ? `${id}-error` : undefined}
@@ -235,30 +243,19 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
     );
   };
 
-  const add = (item: ItemInput) => {
-    const index = getValues("items").length;
-    items.append(item, { shouldFocus: false });
-    // the next thing to type is the price, when it is not known
-    if (!item.price) setTimeout(() => form.setFocus(`items.${index}.price`));
-  };
-  const addListed = (kind: ItemKind, item: PriceSuggestion) => {
-    setPrices((all) => ({ ...all, [item.id]: item }));
-    add(listedItem(kind, item));
-  };
-  /** The draft of the assistant goes into the form next to what is there already; saving is up to the person. */
-  const addDraft = (draft: AssistantDraft) => {
-    setPrices((all) => ({ ...all, ...Object.fromEntries(draft.items.flatMap(({ listed: x }) => (x ? [[x.id, x]] : []))) }));
-    items.append(
-      draft.items.map(({ kind, listed: x, name, description, quantity }) => ({
-        ...(x ? listedItem(kind, x) : newItem(kind, { name, description })),
-        quantity: String(quantity ?? 1),
-      })),
-      { shouldFocus: false },
-    );
+  /** What the assistant wrote goes into the form next to what is there already; saving is up to the person. */
+  const takeDraft = (draft: AssistantDraft) => {
     if (!getValues("title")) setValue("title", draft.title, { shouldDirty: true });
     const field = estimate ? "estimate.message" : "summary";
     setValue(field, [getValues(field), draft.summary].filter(Boolean).join("\n"), { shouldDirty: true });
   };
+  const optionName = (n: number) => watched[n]?.name.trim() || `Option ${n + 1}`;
+  const addOption = (option: OptionInput) => {
+    options.append({ ...option, id: null, name: "" }, { shouldFocus: false });
+    setCurrent(options.fields.length);
+    setAddingOption(false);
+  };
+  const optionBroken = (n: number) => Boolean(formState.errors.options?.[n]);
   const sameplace = (p: Place) => p.street === place.street && p.unit === place.unit && p.zip === place.zip;
 
   return (
@@ -272,7 +269,16 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
 
       {callbackNumber && <p className="rounded-xl bg-secondary p-4 text-secondary-foreground">{t("jobs.callbackNote", { number: callbackNumber })}</p>}
 
-      <Panel title={t("jobs.customer")}>
+      <section className="grid gap-5 rounded-xl border bg-card p-3 md:p-5">
+      {estimate && issuers.length > 1 && (
+        <Field id="issuer" label={t("invoices.issuer")}>
+          <NativeSelect id="issuer" className="w-full" {...register("estimate.issuer_id")}>
+            {issuers.map((i) => <Option key={i.id} value={i.id}>{i.name}</Option>)}
+          </NativeSelect>
+        </Field>
+      )}
+      {input("title", t("jobs.titleField"), { hint: t("jobs.titleHint"), placeholder: t("jobs.titleExample"), inputClass: "h-12 text-lg font-semibold" })}
+      <Part title={t("jobs.customer")}>
         {customerId ? (
           <ChosenCustomer id={customerId} name={name} onChange={() => choose(null)} />
         ) : newCustomer ? (
@@ -313,42 +319,10 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             <Button type="button" variant="outline" className="text-foreground" disabled={busy} onClick={save(true)}>{t("jobs.dupNew")}</Button>
           </div>
         )}
-      </Panel>
-
-      {hasCustomer && !estimate && (
-        <Panel title={t("assets.one")}>
-          <div className="grid gap-4">
-            <Field id="asset" label={t("assets.choose")} hint={t("assets.hint")}>
-              <NativeSelect
-                id="asset"
-                className="w-full"
-                value={newAsset ? "new" : (assetId ?? "")}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setValue("new_asset", value === "new" ? { name: "", model: "", serial: "", year: "", plate: "" } : null, { shouldDirty: true });
-                  setValue("asset_id", value && value !== "new" ? value : null, { shouldDirty: true });
-                }}
-              >
-                <Option value="">{t("assets.none")}</Option>
-                {assets.map((a) => <Option key={a.id} value={a.id}>{[a.name, a.model].filter(Boolean).join(", ")}</Option>)}
-                <Option value="new">{t("assets.new")}</Option>
-              </NativeSelect>
-            </Field>
-            {newAsset && (
-              <div className="grid grid-cols-2 gap-3">
-                {input("new_asset.name", t("assets.name"), { className: "col-span-2", placeholder: t("assets.nameHint") })}
-                {input("new_asset.model", t("assets.model"))}
-                {input("new_asset.year", t("assets.year"), { inputMode: "numeric" })}
-                {input("new_asset.serial", t("assets.serial"))}
-                {input("new_asset.plate", t("assets.plate"))}
-              </div>
-            )}
-          </div>
-        </Panel>
-      )}
+      </Part>
 
       {mode === "field" && (
-        <Panel title={t("jobs.place")}>
+        <Part title={t("jobs.place")}>
           <p className="mb-3 text-sm text-muted-foreground">{t("jobs.placeHint")}</p>
           {places.length > 0 && (
             <ul className="mb-4 divide-y overflow-hidden rounded-lg border">
@@ -393,59 +367,96 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             )}
           </div>
           {addressSearch && <AddressCredit />}
-        </Panel>
+        </Part>
       )}
 
-      {assistant && ready && <AssistantPanel planned={Boolean(estimate)} onAdd={addDraft} />}
-
-      {templates.length > 0 && (
-        <Field id="template" label={t("templates.use")}>
-          <NativeSelect
-            id="template"
-            className="w-full"
-            value=""
-            disabled={!ready}
-            onChange={(e) => {
-              const chosen = templates.find((x) => x.id === e.target.value);
-              if (chosen) items.append(structuredClone(chosen.items), { shouldFocus: false });
-            }}
-          >
-            <Option value="">{t("templates.choose")}</Option>
-            {templates.map((x) => <Option key={x.id} value={x.id}>{x.name}</Option>)}
-          </NativeSelect>
-        </Field>
-      )}
-
-      {itemKinds.map((kind) => (
-        <Panel key={kind} title={t(`kinds.${kind}`)}>
-          <div role="group" aria-label={t(`kinds.${kind}`)} className="grid gap-3">
-            {items.fields.some((f) => f.kind === kind) && (
-              <ul className="grid gap-3">
-                {items.fields.map((field, i) =>
-                  field.kind === kind && (
-                    <ItemRow
-                      key={field.key}
-                      form={form}
-                      index={i}
-                      listed={field.price_item_id ? prices[field.price_item_id] : undefined}
-                      showTax={showTax}
-                      onRemove={() => items.remove(i)}
-                    />
-                  ),
-                )}
-              </ul>
+      {estimate && (
+        <div className="grid gap-3 border-t pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {options.fields.length > 1 && (
+              <div role="tablist" aria-label={t("blocks.options")} className="flex min-w-0 flex-wrap gap-2">
+                {options.fields.map((o, n) => (
+                  <button key={o.key} type="button" role="tab" id={`tab-${n}`} aria-selected={n === current} aria-controls="option"
+                    onClick={() => setCurrent(n)}
+                    className={cn("grid min-h-12 max-w-56 rounded-lg border px-3 py-1 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:border-primary aria-selected:bg-secondary", optionBroken(n) && "border-destructive")}>
+                    <span className="truncate font-semibold">{optionName(n)}</span>
+                    <span className="text-sm tabular-nums">{formatCents(readTotals(watched[n] ?? o).total)}</span>
+                  </button>
+                ))}
+              </div>
             )}
-            <ItemSearch kind={kind} onPick={(item) => addListed(kind, item)} onType={(typed) => add(newItem(kind, { name: typed }))} />
+            {options.fields.length < 10 && (
+              <Button type="button" variant="outline" disabled={!ready} aria-expanded={addingOption} onClick={() => setAddingOption(!addingOption)}><Plus aria-hidden />{t("blocks.addOption")}</Button>
+            )}
           </div>
-        </Panel>
-      ))}
+          {addingOption && (
+            <div className="flex flex-wrap gap-2 rounded-lg bg-secondary p-3">
+              <Button type="button" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={() => addOption(structuredClone(getValues(`options.${current}`)))}><Copy aria-hidden />{t("blocks.copyOption", { name: optionName(current) })}</Button>
+              <Button type="button" variant="outline" className="text-foreground" onClick={() => addOption({ ...emptyOption(0), tax_rate: getValues(`options.${current}.tax_rate`) })}><Plus aria-hidden />{t("blocks.emptyOption")}</Button>
+            </div>
+          )}
+          {options.fields.length > 1 && (
+            <div className="flex flex-wrap items-end gap-3">
+              <Fragment key={options.fields[current]?.key}>{input(`options.${current}.name`, t("blocks.optionName"), { className: "min-w-0 flex-1 basis-64", hint: t("blocks.optionHint", { number: current + 1 }) })}</Fragment>
+              <Button type="button" variant="outline" onClick={() => { options.remove(current); setCurrent(Math.max(current - 1, 0)); }}><X aria-hidden />{t("blocks.removeOption")}</Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div id="option" role={options.fields.length > 1 ? "tabpanel" : undefined} aria-labelledby={options.fields.length > 1 ? `tab-${current}` : undefined}>
+        <OptionBlocks
+          key={options.fields[current]?.key}
+          form={form}
+          option={current}
+          prices={prices}
+          onPrices={(more) => setPrices((all) => ({ ...all, ...more }))}
+          templates={templates}
+          assistant={assistant}
+          planned={Boolean(estimate)}
+          ready={ready}
+          onDraft={takeDraft}
+        />
+      </div>
+      </section>
 
       <datalist id="suppliers">{words.suppliers.map((x) => <option key={x} value={x} />)}</datalist>
+
+      {hasCustomer && !estimate && (
+        <Panel title={t("assets.one")}>
+          <div className="grid gap-4">
+            <Field id="asset" label={t("assets.choose")} hint={t("assets.hint")}>
+              <NativeSelect
+                id="asset"
+                className="w-full"
+                value={newAsset ? "new" : (assetId ?? "")}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setValue("new_asset", value === "new" ? { name: "", model: "", serial: "", year: "", plate: "" } : null, { shouldDirty: true });
+                  setValue("asset_id", value && value !== "new" ? value : null, { shouldDirty: true });
+                }}
+              >
+                <Option value="">{t("assets.none")}</Option>
+                {assets.map((a) => <Option key={a.id} value={a.id}>{[a.name, a.model].filter(Boolean).join(", ")}</Option>)}
+                <Option value="new">{t("assets.new")}</Option>
+              </NativeSelect>
+            </Field>
+            {newAsset && (
+              <div className="grid grid-cols-2 gap-3">
+                {input("new_asset.name", t("assets.name"), { className: "col-span-2", placeholder: t("assets.nameHint") })}
+                {input("new_asset.model", t("assets.model"))}
+                {input("new_asset.year", t("assets.year"), { inputMode: "numeric" })}
+                {input("new_asset.serial", t("assets.serial"))}
+                {input("new_asset.plate", t("assets.plate"))}
+              </div>
+            )}
+          </div>
+        </Panel>
+      )}
 
       {estimate ? (
         <Panel title={t("estimates.forCustomer")}>
           <div className="grid gap-4 sm:grid-cols-2">
-            {input("estimate.option_name", t("estimates.optionName"), { hint: t("estimates.optionHint") })}
             {input("estimate.valid_until", t("estimates.validUntil"), { type: "date" })}
             <Field id="message" label={t("estimates.message")} hint={t("estimates.messageHint")} className="sm:col-span-2">
               <Textarea id="message" {...register("estimate.message")} />
@@ -492,13 +503,12 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       </Panel>
       )}
 
-      <details className="group rounded-xl border bg-card" open={job !== null || Boolean(estimate?.id) || (failed && Boolean(formState.errors.discount || formState.errors.tax_rate)) || undefined}>
+      <details className="group rounded-xl border bg-card" open={job !== null || undefined}>
         <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:px-5">
-          {t("jobs.more")}
+          {t(estimate ? "jobs.moreEstimate" : "jobs.more")}
           <ChevronDown className="ml-auto size-5 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden />
         </summary>
         <div className="grid grid-cols-2 gap-4 p-4 pt-2 md:p-5 md:pt-2">
-          {input("title", t("jobs.titleField"), { className: "col-span-2", hint: t("jobs.titleHint") })}
           <Field id="note" label={t("jobs.note")} hint={t("jobs.noteHint")} className="col-span-2">
             <Textarea id="note" {...register("note")} />
           </Field>
@@ -514,14 +524,6 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           <datalist id="job-sources">{words.sources.map((x) => <option key={x} value={x} />)}</datalist>
             </>
           )}
-          {input("discount", t("jobs.discount"), { inputMode: "decimal" })}
-          <Field id="discount_type" label={t("jobs.discountType")}>
-            <NativeSelect id="discount_type" className="w-full" {...register("discount_type")}>
-              <Option value="amount">{t("jobs.amount")}</Option>
-              <Option value="percent">{t("jobs.percent")}</Option>
-            </NativeSelect>
-          </Field>
-          {input("tax_rate", t("jobs.taxRate"), { inputMode: "decimal" })}
           {!estimate && <Field id="work_mode" label={t("jobs.workMode")}>
             <NativeSelect id="work_mode" className="w-full" {...register("work_mode")}>
               <Option value="field">{t("workModes.field")}</Option>
@@ -530,31 +532,6 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           </Field>}
         </div>
       </details>
-
-      <Panel>
-        <dl className="grid grid-cols-[1fr_auto] gap-y-1 tabular-nums" aria-live="polite">
-          {(totals.discount > 0 || totals.tax > 0) && (
-            <>
-              <dt className="text-muted-foreground">{t("jobs.subtotal")}</dt>
-              <dd className="text-right">{formatCents(totals.subtotal)}</dd>
-            </>
-          )}
-          {totals.discount > 0 && (
-            <>
-              <dt className="text-muted-foreground">{t("jobs.discount")}</dt>
-              <dd className="text-right">−{formatCents(totals.discount)}</dd>
-            </>
-          )}
-          {totals.tax > 0 && (
-            <>
-              <dt className="text-muted-foreground">{t("jobs.tax")}</dt>
-              <dd className="text-right">{formatCents(totals.tax)}</dd>
-            </>
-          )}
-          <dt className="text-lg font-semibold">{t("jobs.total")}</dt>
-          <dd className="text-right text-lg font-semibold">{formatCents(totals.total)}</dd>
-        </dl>
-      </Panel>
 
       {error && <FormMessage state={{ error }} />}
       {failed && <p role="alert" className="text-destructive">{t("customerForm.fixErrors")}</p>}

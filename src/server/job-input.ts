@@ -1,7 +1,8 @@
 import "server-only";
+import { itemKinds, readShows } from "@/domain/blocks";
 import { centsToInput } from "@/domain/money";
 import { toLocalInput } from "@/lib/time";
-import type { ItemInput, JobInput } from "@/schemas/job";
+import { emptyOption, type ItemInput, type JobInput } from "@/schemas/job";
 import type { Job } from "./jobs";
 import type { Listed } from "./price";
 
@@ -10,6 +11,7 @@ type Item = Omit<Job["items"][number], "id" | "parent_id" | "children" | "picked
   children: { id?: string; name: string; quantity: number; price_cents: number; taxable: boolean }[];
 };
 
+export const offOf = (stored: string[]) => itemKinds.filter((k) => stored.includes(k));
 const price = (cents: number | null) => (cents ? centsToInput(cents) : "");
 
 /** Lines the way the form holds them. `listed` is the price list now; an item removed from it can be offered again. */
@@ -58,11 +60,16 @@ export function jobToInput(job: Job, listed: Listed, timezone: string, use: "edi
     asset_id: job.asset?.id ?? null,
     new_asset: null,
     callback_of: callback ? job.id : edit ? job.callback_of : null,
-    discount_type: callback ? "amount" : job.discount_type,
-    discount: !callback && job.discount_value ? centsToInput(job.discount_value) : "",
-    tax_rate: String(job.tax_rate),
     assignees: job.assignees.map((a) => a.user_id),
     // work under warranty is free, so nothing is charged again by accident
-    items: callback ? [] : itemsToInput(job.items, listed, edit),
+    options: [
+      callback
+        ? emptyOption(job.tax_rate)
+        : {
+            id: null, name: "", items: itemsToInput(job.items, listed, edit), off: offOf(job.blocks_off),
+            discount_type: job.discount_type, discount: job.discount_value ? centsToInput(job.discount_value) : "", tax_rate: String(job.tax_rate),
+          },
+    ],
+    show: readShows(job.block_show),
   };
 }

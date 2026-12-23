@@ -6,6 +6,7 @@ import { EmptyState, PageHeader, Panel } from "@/components/panel";
 import { PrintButton } from "@/components/print-button";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonClass } from "@/components/ui/button";
+import { active, isBought } from "@/domain/blocks";
 import { formatCents, lineTotal } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { MANAGERS, requireCompany } from "@/server/context";
@@ -20,7 +21,7 @@ export default async function PickListPage({ params, searchParams }: PageProps<"
   const costs = manager && (await searchParams).costs === "1";
   const [job, t] = await Promise.all([getJob(id), getTranslations()]);
   if (job.deleted_at) notFound();
-  const items = job.items.filter((i) => i.kind !== "service");
+  const items = active(job.items, job.blocks_off).filter((i) => isBought(i.kind));
   const groups = new Map<string, typeof items>();
   // things without a supplier come last, there is nowhere to drive for them yet
   for (const item of items.toSorted((a, b) => Number(!a.supplier) - Number(!b.supplier) || a.supplier.localeCompare(b.supplier)))

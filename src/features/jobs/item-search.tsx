@@ -10,17 +10,19 @@ import type { ItemKind } from "@/schemas/job";
 import type { PriceSuggestion } from "@/server/price";
 import { searchPrice } from "@/server/price-actions";
 
-/** The field at the end of a block: picks from this section of the price list, or adds what was typed. */
-export function ItemSearch({ kind, onPick, onType }: {
+/** Opens with the "+" of a block: picks from this section of the price list, or adds what was typed. */
+export function ItemSearch({ kind, onPick, onType, onClose }: {
   kind: ItemKind;
   onPick: (item: PriceSuggestion) => void;
   onType: (name: string) => void;
+  /** Something was chosen, or the field was left empty. */
+  onClose: () => void;
 }) {
   const t = useTranslations("jobs");
   const kinds = useTranslations("kinds");
   const price = useTranslations("price");
   const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [found, setFound] = useState<PriceSuggestion[]>([]);
   const [active, setActive] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
@@ -47,10 +49,8 @@ export function ItemSearch({ kind, onPick, onType }: {
   }, [open, kind, text]);
 
   const done = () => {
-    setQuery("");
-    setFound([]);
-    setActive(-1);
     setOpen(false);
+    onClose();
   };
   const choose = (index: number) => {
     if (index < found.length) onPick(found[index]);
@@ -69,7 +69,7 @@ export function ItemSearch({ kind, onPick, onType }: {
     } else if (event.key === "ArrowUp" && count) {
       event.preventDefault();
       setActive((active <= 0 ? count : active) - 1);
-    } else if (event.key === "Escape") setOpen(false);
+    } else if (event.key === "Escape") onClose();
   };
   const option = (index: number) => ({
     id: `${id}-${index}`,
@@ -85,6 +85,7 @@ export function ItemSearch({ kind, onPick, onType }: {
     <div className="grid gap-2">
       <Input
         ref={input}
+        autoFocus
         id={id}
         role="combobox"
         aria-label={t(`addTo_${kind}`)}
@@ -101,7 +102,7 @@ export function ItemSearch({ kind, onPick, onType }: {
           // on a phone the keyboard would cover the list below the field
           if (window.matchMedia("(pointer: coarse)").matches) setTimeout(() => input.current?.scrollIntoView({ block: "start" }), 300);
         }}
-        onBlur={() => setOpen(false)}
+        onBlur={() => (text ? setOpen(false) : onClose())}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);

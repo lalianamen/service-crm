@@ -1,15 +1,16 @@
 import "server-only";
 import { sql } from "kysely";
+import { isBought } from "@/domain/blocks";
 import { lineTotal } from "@/domain/money";
 import type { Db } from "@/lib/db";
-import type { JobData } from "@/schemas/job";
+import type { JobData, OptionData } from "@/schemas/job";
 import type { Duplicate } from "./customer-actions";
 
 /** Lines of the form the way the database takes them, for a job and for an option of an estimate. */
-export function linesOf(job: Pick<JobData, "items">) {
-  return job.items.map(({ price, cost, children, ...item }) => {
+export function linesOf(option: Pick<OptionData, "items">) {
+  return option.items.map(({ price, cost, children, ...item }) => {
     const lines = children.map(({ price: childPrice, ...child }) => ({ ...child, kind: item.kind, price_cents: childPrice ?? 0 }));
-    const line = { ...item, price_cents: price ?? 0, children: lines };
+    const line = { ...item, supplier: isBought(item.kind) ? item.supplier : "", price_cents: price ?? 0, children: lines };
     // The price of a line with priced sub-lines is their sum, so that the price list gets the real one.
     return lines.some((c) => c.price_cents > 0)
       ? { ...line, quantity: 1, price_cents: lineTotal(line), cost_cents: cost }

@@ -8,8 +8,8 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { LOCALE_COOKIE, locales } from "@/i18n/config";
 import { env } from "@/lib/env";
-import { asUser } from "@/lib/db";
-import { companySchema, invitationSchema, memberRoleSchema, newCompanySchema } from "@/schemas/company";
+import { asUser, type Db } from "@/lib/db";
+import { companySchema, invitationSchema, issuerSchema, memberRoleSchema, newCompanySchema, newIssuerSchema } from "@/schemas/company";
 import { COMPANY_COOKIE, getMyCompanies, getUser, requireCompany, type Role } from "./context";
 import { errorCode, type FormState } from "./result";
 
@@ -51,14 +51,32 @@ export async function switchCompany(form: FormData) {
   redirect("/");
 }
 
-export async function updateCompany(_: FormState, form: FormData): Promise<FormState> {
+/** One more company over the same customers, jobs and prices: documents may go out in its name. */
+export async function addIssuer(_: FormState, form: FormData): Promise<FormState> {
   const { db, company } = await requireCompany(["owner"]);
-  const input = companySchema.safeParse(Object.fromEntries(form));
+  const input = newIssuerSchema.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "invalid" };
+  const { name, requestId } = input.data;
+  let id: string;
   try {
-    const saved = await db((q) =>
-      q.updateTable("companies").set(input.data).where("id", "=", company.id).returning("id").execute(),
-    );
+    id = await db(async (q) => (await sql<{ id: string }>`select add_issuer(${company.id}, ${name}, ${requestId}) as id`.execute(q)).rows[0].id);
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
+  revalidatePath("/", "layout");
+  redirect(`/settings/company?id=${id}`);
+}
+
+/** The company the person works in, or one of those added to its base. */
+const editable = (q: Db, company: string, id: string) =>
+  q.updateTable("companies").where("id", "=", id).where((e) => e.or([e("id", "=", company), e("base_id", "=", company)]));
+
+export async function updateCompany(id: string, _: FormState, form: FormData): Promise<FormState> {
+  const { db, company } = await requireCompany(["owner"]);
+  const input = (id === company.id ? companySchema : issuerSchema).safeParse(Object.fromEntries(form));
+  if (!z.uuid().safeParse(id).success || !input.success) return { error: "invalid" };
+  try {
+    const saved = await db((q) => editable(q, company.id, id).set(input.data).returning("id").execute());
     if (!saved.length) return { error: "forbidden" };
   } catch (error) {
     return { error: errorCode(error) };
@@ -152,16 +170,16 @@ export async function setLocale(form: FormData) {
 }
 
 /** The database checks the size and that it is a PNG. The previous logo stays for documents sent with it. */
-export async function setLogo(png: string | null): Promise<FormState> {
+export async function setLogo(id: string, png: string | null): Promise<FormState> {
   const { db, company } = await requireCompany(["owner"]);
   const input = z.base64().max(410_000).nullable().safeParse(png);
-  if (!input.success) return { error: "bad_image" };
+  if (!input.success || !z.uuid().safeParse(id).success) return { error: "bad_image" };
   try {
     await db(async (q) => {
       const logo = input.data
-        ? await q.insertInto("company_logos").values({ company_id: company.id, png: Buffer.from(input.data, "base64") }).returning("id").executeTakeFirstOrThrow()
+        ? await q.insertInto("company_logos").values({ company_id: id, png: Buffer.from(input.data, "base64") }).returning("id").executeTakeFirstOrThrow()
         : null;
-      await q.updateTable("companies").set({ logo_id: logo?.id ?? null }).where("id", "=", company.id).execute();
+      await editable(q, company.id, id).set({ logo_id: logo?.id ?? null }).returning("id").executeTakeFirstOrThrow();
     });
   } catch {
     return { error: "bad_image" };

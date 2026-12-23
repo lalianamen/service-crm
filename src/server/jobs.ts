@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
+import { active, isBought } from "@/domain/blocks";
 import { calculate, lineTotal, parseCents } from "@/domain/money";
 import type { JobStatus } from "@/lib/database.types";
 import { searchText } from "@/lib/phone";
@@ -151,20 +152,24 @@ export async function getJob(id: string) {
     const asset = job.asset_id
       ? await q.selectFrom("customer_assets").select(["id", "name", "model", "serial", "year", "plate"]).where("id", "=", job.asset_id).executeTakeFirst()
       : undefined;
+    const estimate = manager && job.estimate_option_id
+      ? await q.selectFrom("estimate_options as o").innerJoin("estimates as e", "e.id", "o.estimate_id").select(["e.id", "e.number"]).where("o.id", "=", job.estimate_option_id).executeTakeFirst()
+      : undefined;
     const callbackOf = job.callback_of
       ? await q.selectFrom("jobs").select(["id", "number"]).where("id", "=", job.callback_of).executeTakeFirst()
       : undefined;
-    return { ...job, customer, assignees, items, asset: asset ?? null, callbackOf: callbackOf ?? null };
+    return { ...job, customer, assignees, items, asset: asset ?? null, callbackOf: callbackOf ?? null, estimate: estimate ?? null };
   });
   if (!found?.customer) notFound();
-  const totals = calculate(found.items, { type: found.discount_type, value: found.discount_value }, found.tax_rate);
-  const priced = found.items.filter((i) => i.cost_cents !== null);
+  const counted = active(found.items, found.blocks_off);
+  const totals = calculate(counted, { type: found.discount_type, value: found.discount_value }, found.tax_rate);
+  const priced = counted.filter((i) => i.cost_cents !== null);
   const cost = priced.reduce((sum, i) => sum + lineTotal({ quantity: i.quantity, price_cents: i.cost_cents!, taxable: false }), 0);
   return {
     ...found,
     totals,
     /** null for a technician, and while no cost is known */
-    profit: manager && priced.length ? { cost, profit: totals.subtotal - totals.discount - cost, incomplete: priced.length < found.items.length } : null,
+    profit: manager && priced.length ? { cost, profit: totals.subtotal - totals.discount - cost, incomplete: counted.some((i) => i.cost_cents === null && (i.kind === "service" || isBought(i.kind))) } : null,
   };
 }
 export type Job = Awaited<ReturnType<typeof getJob>>;

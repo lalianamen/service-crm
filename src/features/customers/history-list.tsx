@@ -37,6 +37,12 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
 
   const value = (v: unknown, field: string): string => {
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return t("common.empty");
+    const kinds: Record<string, string> = { service: t("kinds.service"), equipment: t("kinds.equipment"), material: t("kinds.material"), warranty: t("kinds.warranty") };
+    if (field === "blocks_off") return (v as string[]).map((k) => kinds[k]).join(", ");
+    if (field === "block_show") {
+      const shows: Record<string, string> = { names: t("blocks.names"), hidden: t("blocks.hidden") };
+      return Object.entries(v).map(([k, show]) => `${kinds[k]} ${shows[show as string]}`).join(", ") || t("blocks.prices");
+    }
     if (Array.isArray(v)) return v.join(", ");
     if (typeof v === "boolean") return v ? t("common.yes") : t("common.no");
     if (field.endsWith("_cents")) return formatCents(Number(v));
@@ -52,7 +58,7 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
         draft: t("estimates.statuses.draft"), sent: t("send.done"), approved: t("estimates.statuses.approved"), declined: t("estimates.statuses.declined"), void: t("payStatuses.void"),
       },
       outcome: { open: t("estimates.tabs.open"), won: t("estimates.tabs.won"), lost: t("estimates.tabs.lost") },
-      kind: { payment: t("payments.kinds.payment"), deposit: t("payments.kinds.deposit"), refund: t("payments.kinds.refund"), service: t("kinds.service"), equipment: t("kinds.equipment"), material: t("kinds.material") },
+      kind: { payment: t("payments.kinds.payment"), deposit: t("payments.kinds.deposit"), refund: t("payments.kinds.refund"), ...kinds },
       method: Object.fromEntries(paymentMethods.map((m) => [m, t(`payments.methods.${m}`)])),
       industry: { hvac: t("industries.hvac"), field: t("industries.field"), shop: t("industries.shop") },
       work_mode: { field: t("workModes.field"), shop: t("workModes.shop") },
@@ -77,7 +83,7 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
                   // the payer is stored as an id, which says nothing to a reader; the name of a part is in its title
                   ([field, change]) => field in en.fields && field !== "bills_to_customer_id" && !(part && created && field === "name")
                     // a new record without tags has nothing to tell about them
-                    && !(created && Array.isArray(change.to) && !change.to.length),
+                    && !(created && change.to && typeof change.to === "object" && !Object.keys(change.to).length),
                 );
                 const label = showSubject && ["job", "estimate", "lead"].includes(event.entity_type) ? (
                   <Link href={`/${event.entity_type}s/${event.entity_id}`} className="underline underline-offset-4">{data.label}</Link>

@@ -20,7 +20,7 @@ const newJob = async (total = 100_00, assignees: string[] = []) => {
 };
 const newInvoice = async (job: string, issuer = company, due = "2099-01-01") => {
   const { data, error } = await rows<{ id: string; number: number }>(owner, sql`insert into invoices (company_id, issuer_id, job_id, invoice_date, due_date, number)
-    values (${company}, ${issuer}, ${job}, '2020-01-01', ${due}, private.next_number(${issuer}, 'invoice')) returning id, number`);
+    values (${company}, ${issuer}, ${job}, '2020-01-01', ${due}, private.next_number(${company}, 'invoice')) returning id, number`);
   if (error) throw error;
   return data[0];
 };
@@ -83,16 +83,56 @@ describe("money of a job", () => {
   });
 });
 
-describe("invoices of another own company", () => {
-  it("take the numbers of that company, and only of one's own", async () => {
-    const one = await newInvoice(await newJob(), second);
-    const two = await newInvoice(await newJob(), second);
-    expect(two.number).toBe(one.number + 1);
+describe("several companies over one base", () => {
+  const add = (user: string, base = company, request = randomUUID()) => value<string>(user, sql`select add_issuer(${base}, 'Added Inc', ${request}) as value`);
+
+  it("an invoice changes its company and keeps its number, the history says so", async () => {
+    const request = randomUUID();
+    const added = (await add(owner, company, request)).data!;
+    expect((await add(owner, company, request)).data).toBe(added);
     const job = await newJob();
-    await expect(newInvoice(job, foreign)).rejects.toThrow();
-    const { id } = await newInvoice(job);
-    expect((await rows(owner, sql`update invoices set issuer_id = ${foreign} where id = ${id}`)).error?.message).toBe("forbidden");
+    const { id, number } = await newInvoice(job);
+    await freeze("invoice", id, 100_00);
+    const { data } = await rows<{ number: number }>(owner, sql`update invoices set issuer_id = ${added} where id = ${id} returning number`);
+    expect(data![0].number).toBe(number);
+    const { data: events } = await rows<{ issuer: unknown }>(owner, sql`select data -> 'changes' -> 'issuer' as issuer from activity_events where entity_id = ${job} and event_type = 'invoice_updated' and data -> 'changes' ? 'issuer'`);
+    expect(events).toEqual([{ issuer: { from: "First Inc", to: "Added Inc" } }]);
+    // one row of numbers, whatever company the next one comes from
+    expect((await newInvoice(await newJob(), added)).number).toBe(number + 1);
   });
+
+  it("only the owner adds one, the office may put it on documents, others may not", async () => {
+    const office = await join(owner, company, "office", "Office");
+    const added = (await add(owner)).data!;
+    for (const user of [office, tech, stranger]) expect((await add(user)).error?.message).toBe("forbidden");
+    // it is not a base itself
+    expect((await add(owner, added)).error?.message).toBe("forbidden");
+    const { id } = await newInvoice(await newJob());
+    expect((await rows(office, sql`update invoices set issuer_id = ${added} where id = ${id} returning id`)).data).toHaveLength(1);
+    expect((await rows(office, sql`update companies set name = 'X' where id = ${added} returning id`)).data).toHaveLength(0);
+    expect((await rows(stranger, sql`select id from companies where id = ${added}`)).data).toHaveLength(0);
+    expect((await rows(owner, sql`update companies set base_id = null where id = ${added}`)).error).not.toBeNull();
+    const theirs = (await add(stranger, foreign)).data!;
+    for (const issuer of [foreign, theirs])
+      expect((await rows(owner, sql`update invoices set issuer_id = ${issuer} where id = ${id}`)).error?.message).toBe("forbidden");
+    // another own company with a base of its own is allowed too
+    expect((await rows(owner, sql`update invoices set issuer_id = ${second} where id = ${id} returning id`)).data).toHaveLength(1);
+  });
+
+  it("the thank-you text is ready at once, and stays empty when the owner clears it", async () => {
+    const added = (await add(owner)).data!;
+    const thanks = () => value<string>(owner, sql`select thank_you_text as value from companies where id = ${added}`);
+    expect((await thanks()).data).toMatch(/^Thank you for your business!/);
+    await rows(owner, sql`update companies set thank_you_text = '' where id = ${added}`);
+    await rows(owner, sql`update companies set phone = '213-555-0100' where id = ${added}`);
+    expect((await thanks()).data).toBe("");
+  });
+});
+
+it("only known blocks can be switched off", async () => {
+  const job = await newJob();
+  expect((await rows(owner, sql`update jobs set blocks_off = '{warranty,equipment}' where id = ${job} returning id`)).data).toHaveLength(1);
+  expect((await rows(owner, sql`update jobs set blocks_off = '{other}' where id = ${job}`)).error).not.toBeNull();
 });
 
 it("a technician and a stranger see no money, invoices, estimates or links", async () => {

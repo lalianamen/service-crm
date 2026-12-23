@@ -26,14 +26,14 @@ async function toPng(file: File): Promise<string | null> {
   return null;
 }
 
-export function LogoForm({ logo }: { logo: string | null }) {
+export function LogoForm({ company, logo }: { company: string; logo: string | null }) {
   const t = useTranslations("settings");
   const input = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<FormState>({});
   const [busy, setBusy] = useState(false);
   const save = async (png: string | null) => {
     setBusy(true);
-    setState(await setLogo(png).catch(() => ({ error: "unknown" as const })));
+    setState(await setLogo(company, png).catch(() => ({ error: "unknown" as const })));
     setBusy(false);
   };
   return (

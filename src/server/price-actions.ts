@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
 import { DbError } from "@/lib/db";
+import { isBought } from "@/domain/blocks";
 import { itemKinds, type ItemKind } from "@/schemas/job";
 import { changeSchema, importSchema, priceItemSchema, type ImportInput } from "@/schemas/price";
 import { MANAGERS, requireCompany } from "./context";
@@ -56,7 +57,7 @@ export async function savePriceItem(_: FormState, form: FormData): Promise<FormS
             .returning("id")
             .executeTakeFirst();
       if (!row) return !id; // a repeated submit: saved already
-      if (kind !== "service") {
+      if (isBought(kind)) {
         const offers = JSON.stringify(suppliers.map((s) => ({ name: s.name, cost_cents: s.cost })));
         await sql`select set_item_suppliers(${company.id}, ${row.id}, ${offers})`.execute(q);
         // the cost is then the lowest of these prices, the database keeps it so

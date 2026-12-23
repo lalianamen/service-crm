@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addCustomer, joinByLink, registerWithCompany } from "./helpers";
+import { addCustomer, addTyped, joinByLink, plusIn, registerWithCompany } from "./helpers";
 
 test("prices of several suppliers, the cheapest one in a job, a pick list for the technician", async ({ page, browser }) => {
   await registerWithCompany(page, "Тест", "Закупка");
@@ -19,7 +19,7 @@ test("prices of several suppliers, the cheapest one in a job, a pick list for th
   await addCustomer(page, { name: "Глеб" });
   await page.getByRole("link", { name: "Новая работа" }).click();
   const equipment = page.getByRole("group", { name: "Оборудование", exact: true });
-  await equipment.getByRole("combobox", { name: "Найти или вписать оборудование" }).fill("cond");
+  await (await plusIn(page, "Оборудование")).fill("cond");
   await page.getByRole("option", { name: /Condenser/ }).click();
   await expect(equipment.getByLabel("Supply", { exact: true })).toHaveValue("South Supply");
   await expect(equipment.getByRole("button", { name: /South Supply.*самая низкая/ })).toHaveAttribute("aria-pressed", "true");
@@ -27,8 +27,7 @@ test("prices of several suppliers, the cheapest one in a job, a pick list for th
   await expect(equipment.getByLabel("Закупка, $")).toHaveValue("1500");
   await equipment.getByRole("button", { name: /South Supply/ }).click();
   const material = page.getByRole("group", { name: "Материалы", exact: true });
-  await material.getByRole("combobox", { name: "Найти или вписать материал" }).fill("Copper pipe");
-  await page.getByRole("option", { name: "Добавить «Copper pipe»" }).click();
+  await addTyped(page, "Материалы", "Copper pipe");
   await material.getByLabel("Кол-во").fill("20");
   await material.getByLabel("Цена, $").fill("5");
   await material.getByLabel("Supply", { exact: true }).fill("North Supply");

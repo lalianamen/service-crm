@@ -78,7 +78,7 @@ export async function importRows(q: Db, { company, kind, states }: Context, rows
     addJob({ id: j.id, number: j.number, total: j.total_cents, customer: j.customer_id, day: toLocalInput(j.completed_at ?? j.created_at, company.timezone).slice(0, 10) });
   // numbers of deleted documents stay taken too
   const taken = async (table: "jobs" | "invoices" | "estimates") => {
-    const { rows: found } = await sql<{ number: number }>`select number from ${sql.table(table)} where ${sql.ref(table === "jobs" ? "company_id" : "issuer_id")} = ${company.id}`.execute(q);
+    const { rows: found } = await sql<{ number: number }>`select number from ${sql.table(table)} where company_id = ${company.id}`.execute(q);
     return new Set(found.map((r) => r.number));
   };
   const numbers = { job: await taken("jobs"), invoice: await taken("invoices"), estimate: await taken("estimates") };
@@ -175,7 +175,7 @@ export async function importRows(q: Db, { company, kind, states }: Context, rows
   const linesOf = (group: ImportRow[]) =>
     group.filter((r) => clean(r.item_name)).map((r) => {
       const kindWord = (r.item_kind ?? "").toLowerCase();
-      const type: ItemKind = /equip/.test(kindWord) ? "equipment" : /material|part|product/.test(kindWord) ? "material" : "service";
+      const type: ItemKind = /warrant/.test(kindWord) ? "warranty" : /equip/.test(kindWord) ? "equipment" : /material|part|product/.test(kindWord) ? "material" : "service";
       const quantity = Number((r.quantity ?? "").replace(/,/g, "")) || 1;
       return { kind: type, name: clean(r.item_name), description: clean(r.item_description, 5000), quantity: quantity > 0 ? Math.round(quantity * 1000) / 1000 : 1, unit: "", price_cents: money(r.price) ?? 0, cost_cents: money(r.cost) };
     });

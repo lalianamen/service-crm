@@ -57,9 +57,9 @@ export async function getReports({ from, to }: Period) {
       select j.id, j.number, j.title, c.display_name as customer, j.completed_at, (j.total_cents - j.tax_cents) as sum, k.cost,
         (j.total_cents - j.tax_cents - k.cost) as profit, k.missing as unknown
       from jobs j join customers c on c.id = j.customer_id cross join lateral (
-        select coalesce(sum(round(l.quantity * x.cost_cents)), 0)::bigint as cost, coalesce(bool_or(x.cost_cents is null and l.kind <> 'service'), false) as missing
+        select coalesce(sum(round(l.quantity * x.cost_cents)), 0)::bigint as cost, coalesce(bool_or(x.cost_cents is null and l.kind in ('equipment', 'material')), false) as missing
         from line_items l left join line_item_costs x on x.line_item_id = l.id
-        where l.job_id = j.id and l.parent_id is null and l.deleted_at is null
+        where l.job_id = j.id and l.parent_id is null and l.deleted_at is null and l.kind::text <> all (j.blocks_off)
       ) k where ${done} order by j.completed_at desc, j.number desc`.execute(q)).rows;
 
     const sources = (await sql<{ source: string; jobs: number; customers: number; sum: number }>`
@@ -69,7 +69,7 @@ export async function getReports({ from, to }: Period) {
     const services = (await sql<{ name: string; jobs: number; sum: number }>`
       select min(l.name) as name, count(distinct j.id) as jobs, sum(round(l.quantity * l.price_cents))::bigint as sum
       from line_items l join jobs j on j.id = l.job_id
-      where ${done} and l.kind = 'service' and l.parent_id is null and l.deleted_at is null group by lower(l.name) order by 3 desc, 1 limit 1000`.execute(q)).rows;
+      where ${done} and l.kind = 'service' and l.parent_id is null and l.deleted_at is null and l.kind::text <> all (j.blocks_off) group by lower(l.name) order by 3 desc, 1 limit 1000`.execute(q)).rows;
 
     const total = (key: "billed" | "received") => months.reduce((sum, m) => sum + m[key], 0);
     const add = (key: "sum" | "cost" | "profit") => jobs.reduce((sum, j) => sum + j[key], 0);

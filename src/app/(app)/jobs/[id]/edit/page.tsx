@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { z } from "zod";
 import { PageHeader } from "@/components/panel";
 import { JobForm } from "@/features/jobs/job-form";
 import { env } from "@/lib/env";
@@ -10,9 +11,10 @@ import { getJob, getJobDefaults, getJobWords } from "@/server/jobs";
 import { currentPrices } from "@/server/price";
 import { getTemplates } from "@/server/templates";
 
-export default async function EditJobPage({ params }: PageProps<"/jobs/[id]/edit">) {
+/** ?from= the invoice it was opened from, to come back there */
+export default async function EditJobPage({ params, searchParams }: PageProps<"/jobs/[id]/edit">) {
   const { company } = await requireCompany(MANAGERS);
-  const { id } = await params;
+  const [{ id }, { from }] = await Promise.all([params, searchParams]);
   const job = await getJob(id);
   if (job.deleted_at) redirect(`/jobs/${id}`);
   const [{ people }, listed, { templates, listed: templatePrices }, words, t] = await Promise.all([
@@ -34,6 +36,7 @@ export default async function EditJobPage({ params }: PageProps<"/jobs/[id]/edit
         people={people}
         addressSearch={env.geoapifyKey !== null}
         assistant={env.anthropicKey !== null}
+        backTo={z.uuid().safeParse(from).success ? `/invoices/${from}` : undefined}
         draftKey={null}
         templates={templates}
         words={words}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { itemKinds, type ItemKind } from "./job";
+import type { ItemKind } from "./job";
 
 export const assistantInput = z.object({
   text: z.string().trim().min(3).max(4000),
@@ -14,7 +14,8 @@ export const assistantReply = z.object({
   summary_ru: z.string().describe("Exact Russian translation of summary, for checking"),
   items: z.array(
     z.object({
-      kind: z.enum(itemKinds),
+      // no warranty: what is promised to a customer is written by the owner only
+      kind: z.enum(["service", "equipment", "material"]),
       name: z.string().describe("Line item name in professional English"),
       name_ru: z.string().describe("Russian translation of the name, for checking"),
       description: z.string().describe("Details that were said, in English; empty when there are none"),

@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
+import { readShows } from "@/domain/blocks";
 import { centsToInput } from "@/domain/money";
 import { searchText } from "@/lib/phone";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
@@ -10,7 +11,7 @@ import type { JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 import { addressLine, getLogo, issuerOf, openLinks, optionOf, payerOf, revisionsOf } from "./documents";
 import { addDays } from "./invoices";
-import { itemsToInput } from "./job-input";
+import { itemsToInput, offOf } from "./job-input";
 import type { Listed } from "./price";
 import { templateItems } from "./templates";
 
@@ -57,7 +58,7 @@ export async function getEstimate(id: string) {
       kind: "estimate", number: estimate.number, title: estimate.title, ...(await issuerOf(q, estimate.issuer_id)),
       customer: await payerOf(q, company.id, estimate.customer_id), place: addressLine(estimate),
       date: toLocalInput(estimate.created_at, company.timezone).slice(0, 10), due_date: null, valid_until: estimate.valid_until, message: estimate.message,
-      options: options.map((o) => optionOf(o.id, o.name, o.items, { type: o.discount_type, value: o.discount_value }, o.tax_rate)),
+      options: options.map((o) => optionOf({ id: o.id, name: o.name, items: o.items, off: o.blocks_off, discount: { type: o.discount_type, value: o.discount_value }, taxRate: o.tax_rate }, readShows(estimate.block_show))),
       payments: [],
     };
     const last = await q.selectFrom("document_revisions").select("version").where("estimate_id", "=", id).orderBy("version", "desc").limit(1)
@@ -74,16 +75,19 @@ export async function getEstimate(id: string) {
 export type Estimate = Awaited<ReturnType<typeof getEstimate>>;
 export type EstimateOption = Estimate["options"][number];
 
-/** Fills the form of the estimate with one of its options, or with none for a new one. */
-export function estimateToInput(e: Estimate, option: EstimateOption | undefined, copy: boolean, listed: Listed, workMode: JobInput["work_mode"], taxRate: number): JobInput {
+/** Fills the form with all the options of an estimate. In a copy they are new ones. */
+export function estimateToInput(e: Estimate, copy: boolean, listed: Listed, workMode: JobInput["work_mode"]): JobInput {
   return {
     customer_id: e.customer_id, new_customer: null, title: e.title, work_mode: workMode,
     place: { street: e.street, unit: e.unit, city: e.city, state: e.state || "CA", zip: e.zip, note: e.address_note },
     scheduled: "", completed: "", paid: "", note: e.note, source: "", job_type: "", tags: "", asset_id: null, new_asset: null, callback_of: null, assignees: [],
-    discount_type: option?.discount_type ?? "amount", discount: option?.discount_value ? centsToInput(option.discount_value) : "",
-    tax_rate: String(option?.tax_rate ?? taxRate),
-    // the lines have no ids of their own; what was chosen for this estimate stays
-    items: option ? itemsToInput(option.items.map((i) => ({ ...i, id: "kept" })), listed, true).map((i) => ({ ...i, id: null })) : [],
-    estimate: { option_name: copy || !option ? "" : option.name, valid_until: e.valid_until, message: e.message },
+    options: e.options.map((o) => ({
+      id: copy ? null : o.id, name: o.name, off: offOf(o.blocks_off),
+      discount_type: o.discount_type, discount: o.discount_value ? centsToInput(o.discount_value) : "", tax_rate: String(o.tax_rate),
+      // the lines have no ids of their own; what was chosen for this estimate stays
+      items: itemsToInput(o.items.map((i) => ({ ...i, id: "kept" })), listed, true).map((i) => ({ ...i, id: null })),
+    })),
+    show: readShows(e.block_show),
+    estimate: { valid_until: e.valid_until, message: e.message, issuer_id: e.issuer_id },
   };
 }

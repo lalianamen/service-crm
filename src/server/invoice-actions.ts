@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { sql } from "kysely";
 import { z } from "zod";
 import { invoiceSchema, paymentSchema, refundSchema } from "@/schemas/document";
 import { MANAGERS, requireCompany } from "./context";
@@ -21,26 +20,15 @@ export async function updateInvoice(_: FormState, form: FormData): Promise<FormS
   const { db, company } = await requireCompany(MANAGERS);
   const input = invoiceSchema.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "invalid" };
-  const { id, issuer_id, ...values } = input.data;
+  const { id, ...values } = input.data;
   try {
-    const result = await db(async (q): Promise<FormState> => {
-      const invoice = await q.selectFrom("invoices").select(["issuer_id", "status"]).where("company_id", "=", company.id).where("id", "=", id).forUpdate().executeTakeFirst();
-      if (!invoice || invoice.status === "void") return { error: "not_found" };
-      const moved = invoice.issuer_id !== issuer_id;
-      // a number a customer has seen stays; another company's invoice is a new invoice
-      if (moved && invoice.status !== "draft") return { error: "invoice_sent" };
-      await q
-        .updateTable("invoices")
-        .set({ ...values, ...(moved && { issuer_id, number: sql<number>`private.next_number(${issuer_id}, 'invoice')` }) })
-        .where("id", "=", id)
-        .execute();
-      return { ok: true };
-    });
-    revalidatePath("/", "layout");
-    return result;
+    const saved = await db((q) => q.updateTable("invoices").set(values).where("company_id", "=", company.id).where("id", "=", id).where("status", "<>", "void").returning("id").execute());
+    if (!saved.length) return { error: "not_found" };
   } catch (error) {
     return { error: errorCode(error) };
   }
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** The invoice stays in the list as void, its links stop working. Payments belong to the job and remain. */

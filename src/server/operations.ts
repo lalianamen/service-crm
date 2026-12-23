@@ -5,7 +5,8 @@ import { fromLocalInput } from "@/lib/time";
 import { centsToInput } from "@/domain/money";
 import { customerListSchema } from "@/schemas/customer";
 import { estimateTabs, invoiceTabs } from "@/schemas/document";
-import { itemKinds, jobTabs, type JobInput } from "@/schemas/job";
+import { active, readShows } from "@/domain/blocks";
+import { emptyOption, itemKinds, jobTabs, type JobInput } from "@/schemas/job";
 import { leadSchema, leadTabs } from "@/schemas/lead";
 import { requireCompany } from "./context";
 import { saveCustomer } from "./customer-actions";
@@ -126,7 +127,7 @@ export const operations: Operation[] = [
       return {
         ...pick(j, "id", "number", "title", "status", "work_mode", "street", "unit", "city", "state", "zip", "note", "summary", "scheduled_start", "scheduled_end", "completed_at", "created_at"),
         customer: { id: j.customer_id, ...j.customer }, assignees: j.assignees.map((a) => a.name),
-        items: j.items.map((i) => ({ ...pick(i, "kind", "name", "description", "quantity", "unit", "price_cents"), parts: i.children.map((c) => pick(c, "name", "quantity", "price_cents")) })),
+        items: active(j.items, j.blocks_off).map((i) => ({ ...pick(i, "kind", "name", "description", "quantity", "unit", "price_cents"), parts: i.children.map((c) => pick(c, "name", "quantity", "price_cents")) })),
         subtotal_cents: j.totals.subtotal, discount_cents: j.totals.discount, tax_cents: j.totals.tax, total_cents: j.totals.total,
       };
     },
@@ -144,10 +145,10 @@ export const operations: Operation[] = [
       const { company } = await requireCompany();
       const data: JobInput = {
         customer_id, new_customer: null, title, note, work_mode: company.work_mode, place: { ...place, note: "" }, scheduled, minutes: minutes ? String(minutes) : "", completed: "", paid: "",
-        source: "", job_type: "", tags: "", asset_id: null, new_asset: null, callback_of: null, discount_type: "amount", discount: "", tax_rate: "0", assignees: [], estimate: null,
-        items: items.map(({ quantity, price_cents, ...item }) => ({
+        source: "", job_type: "", tags: "", asset_id: null, new_asset: null, callback_of: null, assignees: [], estimate: null, show: readShows({}),
+        options: [{ ...emptyOption(0), off: [], items: items.map(({ quantity, price_cents, ...item }) => ({
           ...item, id: null, quantity: String(quantity), unit: "", price: price_cents === undefined ? "" : centsToInput(price_cents), cost: "", taxable: false, supplier: "", price_item_id: null, save_to_price: false, children: [],
-        })),
+        })) }],
       };
       const result = await saveJob({ id: null, requestId, updatedAt: null, ignoreDuplicates: false, data });
       if (result.status !== "saved") throw new Refusal(result.status === "error" ? result.error : "duplicates");

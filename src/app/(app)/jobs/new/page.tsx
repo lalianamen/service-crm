@@ -3,9 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/panel";
 import { draftKey } from "@/features/jobs/draft";
 import { JobForm } from "@/features/jobs/job-form";
+import { readShows } from "@/domain/blocks";
 import { env } from "@/lib/env";
 import { toLocalInput } from "@/lib/time";
-import type { JobInput } from "@/schemas/job";
+import { emptyOption, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "@/server/context";
 import { jobToInput } from "@/server/job-input";
 import { getJob, getJobCustomer, getJobDefaults, getJobWords } from "@/server/jobs";
@@ -35,7 +36,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/jobs/new"
     customer_id: chosen?.id ?? null, new_customer: lead && !chosen ? { name: lead.name, phone: lead.phone, type: "homeowner" } : null, title: "", work_mode: company.work_mode,
     place: { street: lead?.address.slice(0, 300) ?? "", unit: "", city: "", state: "CA", zip: "", note: "" }, scheduled: "", completed, paid: "", estimate: null,
     note: lead?.note ?? "", source: lead?.source ?? "", job_type: "", tags: "", asset_id: null, new_asset: null, callback_of: null, lead_id: lead?.id ?? null,
-    discount_type: "amount", discount: "", tax_rate: String(taxRate), assignees: [], items: [],
+    assignees: [], options: [emptyOption(taxRate)], show: readShows({}),
   };
   return (
     <>

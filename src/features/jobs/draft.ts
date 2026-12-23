@@ -14,7 +14,7 @@ export function readDraft(key: string): Draft | null {
   try {
     const draft = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
     // an older version of the form is not restored
-    return draft?.data?.place && typeof draft.data.paid === "string" && draft.data.items?.every((i) => typeof i.supplier === "string") ? draft : null;
+    return draft?.data?.place && typeof draft.data.paid === "string" && draft.data.show && (!draft.data.estimate || draft.data.estimate.issuer_id) && draft.data.options?.every((o) => Array.isArray(o.off) && Array.isArray(o.items)) ? draft : null;
   } catch {
     return null;
   }

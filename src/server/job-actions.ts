@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { sql } from "kysely";
 import { z } from "zod";
+import { active, readShows, storeShows } from "@/domain/blocks";
 import { calculate } from "@/domain/money";
 import { shift } from "@/domain/schedule";
 import { fromLocalInput } from "@/lib/time";
@@ -35,8 +36,10 @@ export async function saveJob(input: {
   const { id, requestId, updatedAt, ignoreDuplicates } = meta.data;
   const job = parsed.data;
 
-  const items = linesOf(job);
-  const totals = calculate(items, { type: job.discount_type, value: job.discount_value }, job.tax_rate);
+  const [option] = job.options;
+  const items = linesOf(option);
+  const counted = active(items, option.off);
+  const totals = calculate(counted, { type: option.discount_type, value: option.discount_value }, option.tax_rate);
   if (items.some((i) => i.price_cents > 1_000_000_000)) return { status: "error", error: "invalid" };
   const time = (local: string) => (local ? fromLocalInput(local, company.timezone) : null);
   const { place } = job;
@@ -53,7 +56,7 @@ export async function saveJob(input: {
       const data = JSON.stringify({
         customer_id: customerId,
         updated_at: updatedAt,
-        title: job.title || items[0]?.name || "",
+        title: job.title || counted[0]?.name || "",
         work_mode: job.work_mode,
         // a state alone, filled in by the form, is not a place
         ...(job.work_mode === "field" && place.street ? { ...place, address_note: place.note, note: undefined } : {}),
@@ -61,9 +64,9 @@ export async function saveJob(input: {
         scheduled_start: time(job.scheduled),
         scheduled_end: job.scheduled && Number(job.minutes) ? time(shift(job.scheduled, Number(job.minutes))) : null,
         completed_at: time(job.completed),
-        discount_type: job.discount_type,
-        discount_value: job.discount_value,
-        tax_rate: job.tax_rate,
+        discount_type: option.discount_type,
+        discount_value: option.discount_value,
+        tax_rate: option.tax_rate,
         subtotal_cents: totals.subtotal,
         discount_cents: totals.discount,
         tax_cents: totals.tax,
@@ -83,9 +86,12 @@ export async function saveJob(input: {
         const own = await q.selectFrom("customer_assets").select("id").where("company_id", "=", company.id).where("customer_id", "=", customerId).where("id", "=", assetId).executeTakeFirst();
         assetId = own?.id ?? null;
       }
-      const more = { summary: job.summary, source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of };
-      const now = await q.selectFrom("jobs").select(["summary", "source", "job_type", "tags", "asset_id", "callback_of"]).where("id", "=", saved).executeTakeFirstOrThrow();
-      if (JSON.stringify(more) !== JSON.stringify(now)) await q.updateTable("jobs").set(more).where("company_id", "=", company.id).where("id", "=", saved).execute();
+      const more = {
+        summary: job.summary, source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of,
+        blocks_off: option.off as string[], block_show: JSON.stringify(storeShows(job.show)),
+      };
+      const now = await q.selectFrom("jobs").select(["summary", "source", "job_type", "tags", "asset_id", "callback_of", "blocks_off", sql<string>`block_show::text`.as("block_show")]).where("id", "=", saved).executeTakeFirstOrThrow();
+      if (JSON.stringify(more) !== JSON.stringify({ ...now, block_show: JSON.stringify(storeShows(readShows(JSON.parse(now.block_show)))) })) await q.updateTable("jobs").set(more).where("company_id", "=", company.id).where("id", "=", saved).execute();
       if (!id && job.lead_id) await convertLead(q, company.id, job.lead_id, customerId, { job_id: saved });
       // a job entered after it was done comes with its invoice, and with the payment when it was paid on the spot
       if (!id && job.completed) {

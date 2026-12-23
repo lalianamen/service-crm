@@ -17,7 +17,7 @@ export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
 
-export type ItemKind = "equipment" | "material" | "service";
+export type ItemKind = "equipment" | "material" | "service" | "warranty";
 
 export type JobStatus = "canceled" | "completed" | "in_progress" | "on_my_way" | "scheduled" | "unscheduled";
 
@@ -101,6 +101,7 @@ export interface Calls {
 }
 
 export interface Companies {
+  base_id: string | null;
   city: string | null;
   created_at: Generated<string>;
   created_by: string | null;
@@ -121,7 +122,7 @@ export interface Companies {
   state: string | null;
   street: string | null;
   terms_text: string | null;
-  thank_you_text: string | null;
+  thank_you_text: Generated<string | null>;
   timezone: Generated<string>;
   unit: string | null;
   updated_at: Generated<string>;
@@ -225,6 +226,7 @@ export interface EstimateOptions {
   answered_at: string | null;
   answered_by: string | null;
   answered_name: Generated<string>;
+  blocks_off: Generated<string[]>;
   company_id: string;
   created_at: Generated<string>;
   deleted_at: string | null;
@@ -246,6 +248,7 @@ export interface EstimateOptions {
 
 export interface Estimates {
   address_note: Generated<string>;
+  block_show: Generated<Json>;
   city: Generated<string>;
   company_id: string;
   created_at: Generated<string>;
@@ -364,6 +367,8 @@ export interface JobMoney {
 export interface Jobs {
   address_note: Generated<string>;
   asset_id: string | null;
+  block_show: Generated<Json>;
+  blocks_off: Generated<string[]>;
   /**
    * The job this visit returns to under warranty
    */

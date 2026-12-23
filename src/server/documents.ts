@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { sql } from "kysely";
 import { z } from "zod";
+import { active, type Shows } from "@/domain/blocks";
 import { calculate, lineTotal, type Discount, type Line } from "@/domain/money";
 import { asUser, type Db } from "@/lib/db";
 import { env } from "@/lib/env";
@@ -16,10 +17,12 @@ type Address = { street: string | null; unit: string | null; city: string | null
 export const addressLine = (a: Address | undefined) =>
   a?.street ? [a.street, a.unit, a.city, [a.state, a.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ") : "";
 
-/** Companies whose name a document may carry: those where the person is the owner or the office. */
+/** Companies whose name a document may carry: this one, those added to its base, and other own companies. */
 export async function getIssuers() {
-  const { companies } = await requireCompany(MANAGERS);
-  return companies.filter((c) => MANAGERS.includes(c.role)).map(({ id, name }) => ({ id, name }));
+  const { db, company, companies } = await requireCompany(MANAGERS);
+  const added = await db((q) => q.selectFrom("companies").select(["id", "name"]).where("base_id", "=", company.id).orderBy("created_at").execute());
+  const others = companies.filter((c) => c.id !== company.id && MANAGERS.includes(c.role));
+  return [company, ...added, ...others].map(({ id, name }) => ({ id, name }));
 }
 
 export async function issuerOf(q: Db, id: string) {
@@ -62,16 +65,27 @@ export async function payerOf(q: Db, companyId: string, customerId: string): Pro
 
 type Item = Omit<Line, "children"> & { kind: ItemKind; name: string; description: string; unit: string; children: { name: string; quantity: number; price_cents: number; taxable: boolean }[] };
 
-/** Names the fields one by one, so nothing about costs or suppliers can slip into a customer's document. */
-export function optionOf(id: string, name: string, items: Item[], discount: Discount, taxRate: number): Snapshot["options"][number] {
-  const { subtotal, discount: off, tax, total } = calculate(items, discount, taxRate);
+type Blocks = { id: string; name: string; items: Item[]; off: string[]; discount: Discount; taxRate: number };
+
+/**
+ * Names the fields one by one, so nothing about costs or suppliers can slip into a customer's document.
+ * A hidden block and a price that is not shown never leave the server either; the total always counts everything.
+ */
+export function optionOf({ id, name, items, off, discount, taxRate }: Blocks, shows: Shows): Snapshot["options"][number] {
+  const counted = active(items, off);
+  const { subtotal, discount: less, tax, total } = calculate(counted, discount, taxRate);
+  const unseen = counted.some((item) => shows[item.kind] !== "prices" && lineTotal(item) > 0);
   return {
-    id, name, subtotal, discount: off, tax, tax_rate: taxRate, total,
-    items: items.map((item) => ({
-      kind: item.kind, name: item.name, description: item.description, quantity: item.quantity, unit: item.unit, price_cents: item.price_cents,
-      total_cents: lineTotal(item),
-      children: item.children.map((c) => ({ name: c.name, quantity: c.quantity, total_cents: c.price_cents ? lineTotal(c) : 0 })),
-    })),
+    id, name, subtotal, discount: less, tax, tax_rate: taxRate, total,
+    items: counted.filter((item) => shows[item.kind] !== "hidden").map((item) => {
+      const priced = shows[item.kind] === "prices";
+      return {
+        kind: item.kind, name: item.name, description: item.description, quantity: item.quantity, unit: item.unit, price_cents: priced ? item.price_cents : null,
+        total_cents: priced ? lineTotal(item) : null,
+        children: item.children.map((c) => ({ name: c.name, quantity: c.quantity, total_cents: !priced ? null : c.price_cents ? lineTotal(c) : 0 })),
+      };
+    }),
+    ...(unseen ? { partial: true } : {}),
   };
 }
 

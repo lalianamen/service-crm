@@ -4,7 +4,7 @@ import { formatCents } from "@/domain/money";
 import type { Snapshot } from "@/schemas/document";
 import { itemKinds } from "@/schemas/job";
 import fonts from "./fonts.json";
-import { day, dueOf, factsOf, issuerLines, kindNames, paymentAmount, paymentName, quantityOf, titleOf } from "./words";
+import { amountOf, day, detailOf, dueOf, factsOf, issuerLines, kindNames, PARTIAL, paymentAmount, paymentName, titleOf } from "./words";
 
 // The font has Cyrillic letters: a customer's name may be in Russian. Inside the bundle, so the server needs no files or network.
 Font.register({
@@ -76,14 +76,14 @@ function Sheet({ snapshot: s, logo }: { snapshot: Snapshot; logo: string | null 
                     <View key={i} style={[c.rule, { paddingVertical: 5 }]} wrap={item.description.length > 1500}>
                       <View style={c.row}>
                         <Text style={{ flex: 1, fontWeight: 700 }}>{item.name}</Text>
-                        <Text>{formatCents(item.total_cents)}</Text>
+                        <Text>{amountOf(item)}</Text>
                       </View>
-                      {item.quantity !== 1 || item.unit ? <Text style={c.small}>{quantityOf(item)} × {formatCents(item.price_cents)}</Text> : null}
+                      {detailOf(item) ? <Text style={c.small}>{detailOf(item)}</Text> : null}
                       {item.description ? <Text style={c.small}>{item.description}</Text> : null}
                       {item.children.map((child, k) => (
                         <View key={k} style={[c.row, c.small, { paddingLeft: 10 }]}>
                           <Text style={{ flex: 1 }}>{child.name}{child.quantity !== 1 ? ` × ${child.quantity}` : ""}</Text>
-                          <Text>{child.total_cents > 0 ? formatCents(child.total_cents) : ""}</Text>
+                          <Text>{child.total_cents ? formatCents(child.total_cents) : ""}</Text>
                         </View>
                       ))}
                     </View>
@@ -91,6 +91,7 @@ function Sheet({ snapshot: s, logo }: { snapshot: Snapshot; logo: string | null 
                 </View>
               );
             })}
+            {option.partial ? <Text style={[c.small, { marginBottom: 6 }]}>{PARTIAL}</Text> : null}
             <View style={c.totals} wrap={false}>
               {option.discount > 0 || option.tax > 0 ? <Pair name="Subtotal" value={formatCents(option.subtotal)} /> : null}
               {option.discount > 0 ? <Pair name="Discount" value={`-${formatCents(option.discount)}`} /> : null}

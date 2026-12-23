@@ -29,10 +29,10 @@ test("a few words become a draft, and only the person puts it into the job", asy
   const materials = page.getByRole("group", { name: "Материалы", exact: true });
   await expect(services.getByRole("listitem")).toHaveCount(0);
   await draft.getByRole("button", { name: "Добавить в форму" }).click();
-  await expect(services.getByLabel("Цена, $")).toHaveValue("180");
+  await expect(services.getByRole("listitem")).toContainText("$180.00");
   await expect(materials.getByRole("listitem")).toHaveCount(2);
-  await expect(materials.getByLabel("Цена, $").first()).toHaveValue("");
-  await expect(materials.getByLabel("Кол-во").last()).toHaveValue("4");
+  await expect(materials.getByRole("listitem").first()).toContainText("нет цены");
+  await expect(materials.getByRole("listitem").last().getByRole("button")).toContainText("4");
 
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Condenser fan motor replacement" })).toBeVisible();
@@ -40,6 +40,6 @@ test("a few words become a draft, and only the person puts it into the job", asy
 
   // the other test server has no key: everything works, without the assistant
   await page.goto("http://127.0.0.1:3101/jobs/new");
-  await expect(services.getByRole("combobox")).toBeVisible();
+  await expect(services.getByRole("button", { name: "Добавить работу" })).toBeVisible();
   await expect(words).toHaveCount(0);
 });

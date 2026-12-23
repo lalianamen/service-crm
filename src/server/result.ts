@@ -28,7 +28,6 @@ export type ErrorCode =
   | "name_taken"
   | "bad_file"
   | "bad_image"
-  | "invoice_sent"
   | "estimate_has_job"
   | "too_many_options"
   | "bad_email"

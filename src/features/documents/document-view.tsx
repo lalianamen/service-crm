@@ -3,7 +3,7 @@ import { formatCents } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import type { Snapshot } from "@/schemas/document";
 import { itemKinds } from "@/schemas/job";
-import { day, dueOf, factsOf, issuerLines, kindNames, paymentAmount, paymentName, quantityOf, titleOf } from "./words";
+import { amountOf, day, detailOf, dueOf, factsOf, issuerLines, kindNames, PARTIAL, paymentAmount, paymentName, titleOf } from "./words";
 
 /** The document on a screen and on paper from the browser. The PDF is drawn from the same data in document-pdf. */
 export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot; logo: string | null; footer?: (option: Snapshot["options"][number]) => ReactNode }) {
@@ -42,8 +42,20 @@ export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot
       </div>
       {s.title && <p className="mt-5 text-lg font-semibold break-words">{s.title}</p>}
       {s.message && <p className="mt-2 break-words whitespace-pre-line">{s.message}</p>}
+      {many && (
+        <ul className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3" aria-label="Options">
+          {s.options.map((option, n) => (
+            <li key={option.id}>
+              <a href={`#option-${n + 1}`} className="block h-full rounded-xl border p-3 outline-none hover:bg-[#f1f5f6] focus-visible:ring-3 focus-visible:ring-ring/50">
+                <span className="block break-words">{option.name || `Option ${n + 1}`}</span>
+                <span className="block text-lg font-semibold tabular-nums">{formatCents(option.total)}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {s.options.map((option, n) => (
-        <section key={option.id} className={cn("mt-6", many && "rounded-xl border p-4 print:break-inside-avoid")} aria-label={option.name || `Option ${n + 1}`}>
+        <section key={option.id} id={many ? `option-${n + 1}` : undefined} className={cn("mt-6 scroll-mt-24", many && "rounded-xl border p-4 print:break-inside-avoid")} aria-label={option.name || `Option ${n + 1}`}>
           {many && <h3 className="mb-3 text-xl font-semibold break-words">{option.name || `Option ${n + 1}`}</h3>}
           {itemKinds.map((kind) => {
             const items = option.items.filter((i) => i.kind === kind);
@@ -54,13 +66,13 @@ export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot
                   {items.map((item, i) => (
                     <li key={i} className="grid grid-cols-[1fr_auto] gap-x-4 py-2 print:break-inside-avoid">
                       <span className="min-w-0 font-medium break-words">{item.name}</span>
-                      <span className="text-right tabular-nums">{formatCents(item.total_cents)}</span>
-                      {(item.quantity !== 1 || item.unit) && <span className="col-span-2 text-sm text-[#51646f]">{quantityOf(item)} × {formatCents(item.price_cents)}</span>}
+                      <span className="text-right tabular-nums">{amountOf(item)}</span>
+                      {detailOf(item) && <span className="col-span-2 text-sm text-[#51646f]">{detailOf(item)}</span>}
                       {item.description && <span className="col-span-2 text-sm break-words whitespace-pre-line text-[#51646f]">{item.description}</span>}
                       {item.children.map((c, k) => (
                         <span key={k} className="col-span-2 grid grid-cols-[1fr_auto] gap-4 pl-4 text-sm text-[#51646f]">
                           <span className="min-w-0 break-words">{c.name}{c.quantity !== 1 && ` × ${c.quantity}`}</span>
-                          <span className="tabular-nums">{c.total_cents > 0 && formatCents(c.total_cents)}</span>
+                          <span className="tabular-nums">{Boolean(c.total_cents) && formatCents(c.total_cents!)}</span>
                         </span>
                       ))}
                     </li>
@@ -69,6 +81,7 @@ export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot
               </section>
             );
           })}
+          {option.partial && <p className="mb-3 text-sm text-[#51646f]">{PARTIAL}</p>}
           <dl className="ml-auto grid max-w-xs grid-cols-[1fr_auto] gap-y-1 tabular-nums print:break-inside-avoid">
             {(option.discount > 0 || option.tax > 0) && <><dt>Subtotal</dt><dd className="text-right">{formatCents(option.subtotal)}</dd></>}
             {option.discount > 0 && <><dt>Discount</dt><dd className="text-right">-{formatCents(option.discount)}</dd></>}

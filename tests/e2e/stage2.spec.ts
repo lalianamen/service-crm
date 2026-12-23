@@ -1,18 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { addCustomer, joinByLink, registerWithCompany } from "./helpers";
+import { addCustomer, addTyped, block, joinByLink, registerWithCompany } from "./helpers";
 
 const save = (page: Page) => page.getByRole("button", { name: "Сохранить", exact: true }).first().click();
 async function addJob(page: Page, item: string, price: string) {
   await page.getByRole("link", { name: "Новая работа" }).click();
   await addItem(page, item, price);
 }
-async function addItem(page: Page, item: string, price: string) {
-  const block = page.getByRole("group", { name: "Работы", exact: true });
-  await block.getByRole("combobox").fill(item);
-  await page.getByRole("option", { name: `Добавить «${item}»` }).click();
-  await block.getByLabel("Цена, $").last().fill(price);
-}
+const addItem = (page: Page, item: string, price: string) => addTyped(page, "Работы", item, price);
 const photo = (page: Page) =>
   page.evaluate(async () => {
     const canvas = document.createElement("canvas");
@@ -70,7 +65,7 @@ test("an object of the customer, a template and a return under warranty", async 
   await page.getByLabel("Что ремонтируем").selectOption({ label: "Новый объект" });
   await page.getByLabel("Что это").fill("Roof unit");
   await page.getByLabel("Год").fill("2015");
-  await page.getByText("Название, заметка, скидка, налог").click();
+  await page.getByText("Заметка, источник, метки").click();
   await page.getByLabel("Метки").fill("attic, urgent");
   await save(page);
   await expect(page.getByText("Roof unit, 2015")).toBeVisible();
@@ -89,8 +84,7 @@ test("an object of the customer, a template and a return under warranty", async 
 
   await page.goto("/jobs/new");
   await page.getByLabel("Готовый набор позиций").selectOption({ label: "Spring visit" });
-  await expect(page.getByRole("group", { name: "Работы", exact: true }).getByLabel("Название")).toHaveValue("Tune up");
-  await expect(page.getByRole("group", { name: "Работы", exact: true }).getByLabel("Цена, $")).toHaveValue("150");
+  await expect(block(page, "Работы").getByRole("listitem")).toContainText(/Tune up.*\$150\.00/);
 
   // filters, a saved set of them and the file
   await page.goto("/jobs");

@@ -16,13 +16,13 @@ const tables = {
       j.total_cents / 100.0 as total, j.tax_cents / 100.0 as tax, j.discount_cents / 100.0 as discount, j.note, array_to_string(j.tags, ', ') as tags, j.source,
       l.name as item_name, l.description as item_description, l.kind::text as item_kind, l.quantity, l.price_cents / 100.0 as price, k.cost_cents / 100.0 as cost
     from jobs j join customers c on c.id = j.customer_id
-    left join line_items l on l.job_id = j.id and l.parent_id is null and l.deleted_at is null left join line_item_costs k on k.line_item_id = l.id
+    left join line_items l on l.job_id = j.id and l.parent_id is null and l.deleted_at is null and l.kind::text <> all (j.blocks_off) left join line_item_costs k on k.line_item_id = l.id
     where j.company_id = $1 and j.deleted_at is null order by j.number, l.position`,
   estimates: `select e.number, e.customer_id, c.display_name as name, e.street, e.unit, e.city, e.state, e.zip, coalesce(nullif(o.name, ''), 'Option ' || (o.position + 1)) as option, e.title,
       case o.status when 'approved' then 'won' when 'declined' then 'lost' else 'open' end as status, e.created_at as created, e.valid_until,
       o.total_cents / 100.0 as total, o.tax_cents / 100.0 as tax, o.discount_cents / 100.0 as discount, e.note,
       i ->> 'name' as item_name, i ->> 'description' as item_description, i ->> 'kind' as item_kind, i ->> 'quantity' as quantity, (i ->> 'price_cents')::bigint / 100.0 as price, (i ->> 'cost_cents')::bigint / 100.0 as cost
-    from estimates e join customers c on c.id = e.customer_id join estimate_options o on o.estimate_id = e.id and o.deleted_at is null left join lateral jsonb_array_elements(o.items) i on true
+    from estimates e join customers c on c.id = e.customer_id join estimate_options o on o.estimate_id = e.id and o.deleted_at is null left join lateral jsonb_array_elements(o.items) i on i ->> 'kind' <> all (o.blocks_off)
     where e.company_id = $1 and e.deleted_at is null order by e.number, o.position`,
   invoices: `select i.number, j.number as job_number, c.display_name as name, j.title, i.status, i.invoice_date as date, i.due_date as due, j.total_cents / 100.0 as total, i.message
     from invoices i join jobs j on j.id = i.job_id and j.deleted_at is null join customers c on c.id = j.customer_id where i.company_id = $1 order by i.number`,

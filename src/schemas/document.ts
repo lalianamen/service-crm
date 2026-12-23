@@ -34,11 +34,15 @@ export const snapshotSchema = z.object({
       name: z.string(),
       items: z.array(
         z.object({
-          kind: z.enum(itemKinds), name: z.string(), description: z.string(), quantity: z.number(), unit: z.string(), price_cents: cents, total_cents: cents,
-          children: z.array(z.object({ name: z.string(), quantity: z.number(), total_cents: cents })),
+          kind: z.enum(itemKinds), name: z.string(), description: z.string(), quantity: z.number(), unit: z.string(),
+          /** null: the customer sees the line without its price */
+          price_cents: cents.nullable(), total_cents: cents.nullable(),
+          children: z.array(z.object({ name: z.string(), quantity: z.number(), total_cents: cents.nullable() })),
         }),
       ),
       subtotal: cents, discount: cents, tax: cents, tax_rate: z.number(), total: cents,
+      /** The visible prices do not add up to the total, and the document says why. */
+      partial: z.boolean().optional(),
     }),
   ),
   payments: z.array(z.object({ kind: z.enum(["payment", "deposit", "refund"]), method: z.enum(paymentMethods), amount_cents: cents, paid_on: day })),
@@ -47,7 +51,7 @@ export type Snapshot = z.output<typeof snapshotSchema>;
 
 const id = z.uuid();
 export const invoiceSchema = z
-  .object({ id, issuer_id: id, invoice_date: day, due_date: day, message: text(5000) })
+  .object({ id, invoice_date: day, due_date: day, message: text(5000) })
   .refine((v) => v.due_date >= v.invoice_date, { path: ["due_date"] });
 
 const amount = z.string().transform((value, ctx) => {

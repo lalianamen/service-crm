@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption as Option } from "@/components/ui/native-select";
 import { formatCents, parseCents } from "@/domain/money";
 import { readTable } from "@/lib/read-table";
+import { isBought } from "@/domain/blocks";
 import type { ItemKind } from "@/schemas/job";
 import { MAX_IMPORT, type ImportInput } from "@/schemas/price";
 import { priceColumns, type PriceColumn } from "@/schemas/price-columns";
@@ -42,7 +43,7 @@ export function PriceImport({ kind, suppliers }: { kind: ItemKind; suppliers: st
     setTable(rows);
   };
 
-  const used = priceColumns.filter((c) => c !== "supplier" || kind !== "service");
+  const used = priceColumns.filter((c) => c !== "supplier" || isBought(kind));
   const rows: ImportInput["rows"] = [];
   const bad: number[] = [];
   if (table && columns && columns.name >= 0)
@@ -83,7 +84,7 @@ export function PriceImport({ kind, suppliers }: { kind: ItemKind; suppliers: st
                 </Field>
               ))}
             </div>
-            {kind !== "service" && (
+            {isBought(kind) && (
               <Field id="supplier" label={t("price.fileSupplier")} hint={t("price.fileSupplierHint")} className="mt-4 md:max-w-sm">
                 <Input id="supplier" value={supplier} maxLength={100} list="suppliers" autoComplete="off" onChange={(e) => setSupplier(e.target.value)} />
                 <datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist>

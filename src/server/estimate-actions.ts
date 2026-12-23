@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { sql } from "kysely";
 import { z } from "zod";
+import { active, storeShows } from "@/domain/blocks";
 import { calculate } from "@/domain/money";
 import type { Db } from "@/lib/db";
 import { asUser } from "@/lib/db";
 import { jobSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 import { getEstimate, type EstimateOption } from "./estimates";
+import { ensureInvoice, todayIn } from "./invoices";
 import type { SaveJobResult } from "./job-actions";
 import { convertLead, customerOf, linesOf } from "./job-parts";
 import { deliverWebhooks } from "./webhooks";
@@ -22,21 +24,22 @@ const hasJob = async (q: Db, estimate: string) =>
     await q.selectFrom("jobs as j").innerJoin("estimate_options as o", "o.id", "j.estimate_option_id").select("j.id").where("o.estimate_id", "=", estimate).limit(1).executeTakeFirst(),
   );
 
-/** Saves the estimate together with one of its options; `optionId` null adds an option. */
-export async function saveEstimate(input: {
-  id: string | null; optionId: string | null; requestId: string; updatedAt: string | null; ignoreDuplicates: boolean; data: JobInput;
-}): Promise<SaveJobResult> {
+/** Saves the estimate with all its options. An option that is no longer in the form is removed. */
+export async function saveEstimate(input: { id: string | null; requestId: string; updatedAt: string | null; ignoreDuplicates: boolean; data: JobInput }): Promise<SaveJobResult> {
   const { db, company } = await requireCompany(MANAGERS);
   const meta = z
-    .object({ id: z.uuid().nullable(), optionId: z.uuid().nullable(), requestId: z.uuid(), updatedAt: z.iso.datetime().nullable(), ignoreDuplicates: z.boolean() })
+    .object({ id: z.uuid().nullable(), requestId: z.uuid(), updatedAt: z.iso.datetime().nullable(), ignoreDuplicates: z.boolean() })
     .safeParse(input);
   const parsed = jobSchema.safeParse(input.data);
   if (!meta.success || !parsed.success || !parsed.data.estimate) return { status: "error", error: "invalid" };
-  const { id, optionId, requestId, updatedAt, ignoreDuplicates } = meta.data;
-  const { estimate, place, ...form } = parsed.data;
-  const lines = linesOf(form);
-  const totals = calculate(lines, { type: form.discount_type, value: form.discount_value }, form.tax_rate);
-  if (lines.some((l) => l.price_cents > 1_000_000_000)) return { status: "error", error: "invalid" };
+  const { id, requestId, updatedAt, ignoreDuplicates } = meta.data;
+  const { estimate, place, options, ...form } = parsed.data;
+  const offers = options.map((option) => {
+    const lines = linesOf(option);
+    const counted = active(lines, option.off);
+    return { option, lines, counted, totals: calculate(counted, { type: option.discount_type, value: option.discount_value }, option.tax_rate) };
+  });
+  if (offers.some((o) => o.lines.some((l) => l.price_cents > 1_000_000_000))) return { status: "error", error: "invalid" };
 
   try {
     const result = await db(async (q): Promise<SaveJobResult> => {
@@ -55,46 +58,53 @@ export async function saveEstimate(input: {
       const { do_not_service } = await q.selectFrom("customers").select("do_not_service").where("id", "=", customer).executeTakeFirstOrThrow();
       if (do_not_service && !id) return { status: "error", error: "do_not_service" };
 
-      for (const line of lines)
+      for (const line of offers.flatMap((o) => o.lines))
         if (line.save_to_price) {
           const { rows } = await sql<{ id: string }>`select private.save_line_to_price(${company.id}, ${JSON.stringify(line)}) as id`.execute(q);
           line.price_item_id = rows[0].id;
         }
       const { note: address_note, ...address } = place.street ? place : { street: "", unit: "", city: "", state: "", zip: "", note: "" };
       const header = {
-        ...address, address_note, customer_id: customer, title: form.title || lines[0]?.name || "", note: form.note, valid_until: estimate.valid_until, message: estimate.message,
+        ...address, address_note, customer_id: customer, title: form.title || offers[0].counted[0]?.name || "", note: form.note,
+        valid_until: estimate.valid_until, message: estimate.message, issuer_id: estimate.issuer_id, block_show: JSON.stringify(storeShows(form.show)),
       };
       const saved = id
         ? await q.updateTable("estimates").set(header).where("id", "=", id).returning("id").executeTakeFirstOrThrow()
         : await q
             .insertInto("estimates")
-            .values({ ...header, company_id: company.id, issuer_id: company.id, request_id: requestId, number: sql<number>`private.next_number(${company.id}, 'estimate')` })
+            .values({ ...header, company_id: company.id, request_id: requestId, number: sql<number>`private.next_number(${company.id}, 'estimate')` })
             .returning("id")
             .executeTakeFirstOrThrow();
-
       if (!id && form.lead_id) await convertLead(q, company.id, form.lead_id, customer, { estimate_id: saved.id });
-      const option = {
-        name: estimate.option_name, items: JSON.stringify(templateItems.parse(lines.map((l) => ({ ...l, cost_cents: l.cost_cents })))),
-        discount_type: form.discount_type, discount_value: form.discount_value, tax_rate: form.tax_rate,
-        subtotal_cents: totals.subtotal, discount_cents: totals.discount, tax_cents: totals.tax, total_cents: totals.total,
-      };
-      const options = q.selectFrom("estimate_options").where("estimate_id", "=", saved.id).where("deleted_at", "is", null);
-      let changed = true;
-      if (optionId) {
-        const same = await options
-          .select("id")
-          .where("id", "=", optionId)
-          .where(sql<boolean>`(name, items, discount_type::text, discount_value, tax_rate) = (${option.name}, ${option.items}::jsonb, ${option.discount_type}, ${option.discount_value}, ${option.tax_rate}::numeric)`)
-          .executeTakeFirst();
-        changed = !same;
-        if (changed) {
-          const row = await q.updateTable("estimate_options").set(option).where("id", "=", optionId).where("estimate_id", "=", saved.id).where("deleted_at", "is", null).returning("id").executeTakeFirst();
-          if (!row) throw new Error("no such option");
+
+      const own = q.selectFrom("estimate_options").where("estimate_id", "=", saved.id).where("deleted_at", "is", null);
+      const before = (await own.select("id").execute()).map((o) => o.id);
+      const kept = offers.flatMap(({ option }) => option.id ?? []);
+      if (kept.some((o) => !before.includes(o)) || new Set(kept).size < kept.length) throw new Error("no such option");
+      const gone = before.filter((o) => !kept.includes(o));
+      let changed = gone.length > 0;
+      if (gone.length) await q.updateTable("estimate_options").set({ deleted_at: new Date().toISOString() }).where("id", "in", gone).execute();
+      for (const [position, { option, lines, totals }] of offers.entries()) {
+        const row = {
+          name: option.name, items: JSON.stringify(templateItems.parse(lines)), blocks_off: option.off as string[],
+          discount_type: option.discount_type, discount_value: option.discount_value, tax_rate: option.tax_rate,
+          subtotal_cents: totals.subtotal, discount_cents: totals.discount, tax_cents: totals.tax, total_cents: totals.total,
+        };
+        if (!option.id) await q.insertInto("estimate_options").values({ ...row, company_id: company.id, estimate_id: saved.id, position }).execute();
+        else {
+          const same = await own
+            .select("id")
+            .where("id", "=", option.id)
+            .where(sql<boolean>`(name, items, blocks_off, discount_type::text, discount_value, tax_rate)
+              = (${row.name}, ${row.items}::jsonb, ${row.blocks_off}::text[], ${row.discount_type}, ${row.discount_value}, ${row.tax_rate}::numeric)`)
+            .executeTakeFirst();
+          if (same) {
+            await q.updateTable("estimate_options").set({ position }).where("id", "=", option.id).where("position", "<>", position).execute();
+            continue;
+          }
+          await q.updateTable("estimate_options").set({ ...row, position }).where("id", "=", option.id).execute();
         }
-      } else {
-        const { count } = await options.select((e) => e.fn.countAll<number>().as("count")).executeTakeFirstOrThrow();
-        if (count >= 10) return { status: "error", error: "too_many_options" };
-        await q.insertInto("estimate_options").values({ ...option, company_id: company.id, estimate_id: saved.id, position: count }).execute();
+        changed = true;
       }
       if (id && changed) await reopen(q, saved.id);
       return { status: "saved", id: saved.id };
@@ -118,45 +128,12 @@ async function reopen(q: Db, estimate: string) {
   await q.updateTable("estimates").set({ outcome: "open" }).where("id", "=", estimate).where("outcome", "<>", "open").execute();
 }
 
-export async function deleteOption(form: FormData) {
-  const { db, company } = await requireCompany(MANAGERS);
-  const { id, estimate } = z.object({ id: z.uuid(), estimate: z.uuid() }).parse(Object.fromEntries(form));
-  await db(async (q) => {
-    const rows = await q.selectFrom("estimate_options").select("id").where("company_id", "=", company.id).where("estimate_id", "=", estimate).where("deleted_at", "is", null).forUpdate().execute();
-    if (rows.length < 2 || !rows.some((r) => r.id === id) || (await hasJob(q, estimate))) return;
-    await q.updateTable("estimate_options").set({ deleted_at: new Date().toISOString() }).where("id", "=", id).execute();
-    await reopen(q, estimate);
-  });
-  revalidatePath("/", "layout");
-}
-
 export async function setEstimateDeleted(form: FormData) {
   const { db, company } = await requireCompany(MANAGERS);
   const id = z.uuid().parse(form.get("id"));
   const deleted_at = form.get("deleted") === "true" ? new Date().toISOString() : null;
   await db((q) => q.updateTable("estimates").set({ deleted_at }).where("company_id", "=", company.id).where("id", "=", id).execute());
   revalidatePath("/", "layout");
-}
-
-export async function setEstimateIssuer(_: FormState, form: FormData): Promise<FormState> {
-  const { db, company } = await requireCompany(MANAGERS);
-  const input = z.object({ id: z.uuid(), issuer_id: z.uuid() }).safeParse(Object.fromEntries(form));
-  if (!input.success) return { error: "invalid" };
-  const { id, issuer_id } = input.data;
-  try {
-    const result = await db(async (q): Promise<FormState> => {
-      const now = await q.selectFrom("estimates").select("issuer_id").where("company_id", "=", company.id).where("id", "=", id).forUpdate().executeTakeFirst();
-      if (!now) return { error: "not_found" };
-      if (now.issuer_id === issuer_id) return { ok: true };
-      if (await q.selectFrom("document_revisions").select("id").where("estimate_id", "=", id).limit(1).executeTakeFirst()) return { error: "invoice_sent" };
-      await q.updateTable("estimates").set({ issuer_id, number: sql<number>`private.next_number(${issuer_id}, 'estimate')` }).where("id", "=", id).execute();
-      return { ok: true };
-    });
-    revalidatePath("/", "layout");
-    return result;
-  } catch (error) {
-    return { error: errorCode(error) };
-  }
 }
 
 /** The answer the customer gave by phone or in person. */
@@ -167,21 +144,30 @@ export async function noteAnswer(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-/** One job for an approved option: the option itself is the request id, so a second press opens the same job. */
-export async function createJobFromEstimate(form: FormData) {
-  const { db, company } = await requireCompany(MANAGERS);
-  const { id, option: optionId } = z.object({ id: z.uuid(), option: z.uuid() }).parse(Object.fromEntries(form));
+/**
+ * The chosen option becomes a job, and an invoice at once when asked. An option nobody answered for yet is marked as agreed first.
+ * The option itself is the request id, so a second press opens the same job.
+ */
+export async function chooseOption(form: FormData) {
+  const { db, company, user } = await requireCompany(MANAGERS);
+  const { id, option: optionId, then } = z.object({ id: z.uuid(), option: z.uuid(), then: z.enum(["job", "invoice"]) }).parse(Object.fromEntries(form));
   const e = await getEstimate(id);
   const option = e.options.find((o) => o.id === optionId);
-  if (!option || option.status !== "approved" || e.deleted_at) return;
-  const job = await db(async (q) => {
+  if (!option || e.deleted_at || (e.job && e.job.id !== option.job_id)) return;
+  const { job, invoice } = await db(async (q) => {
+    if (option.status !== "approved") await sql`select note_answer(${company.id}, ${id}, ${option.id}, ${user.name || user.email})`.execute(q);
     const data = JSON.stringify({ ...jobData(e, option), work_mode: e.street ? "field" : company.work_mode });
     const { rows } = await sql<{ id: string }>`select save_job(${company.id}, null, ${option.id}, ${data}) as id`.execute(q);
-    await q.updateTable("jobs").set({ estimate_option_id: option.id }).where("id", "=", rows[0].id).where("estimate_option_id", "is", null).execute();
-    return rows[0].id;
+    await q
+      .updateTable("jobs")
+      .set({ estimate_option_id: option.id, blocks_off: option.blocks_off, block_show: JSON.stringify(e.block_show) })
+      .where("id", "=", rows[0].id)
+      .where("estimate_option_id", "is", null)
+      .execute();
+    return { job: rows[0].id, invoice: then === "invoice" ? await ensureInvoice(q, company.id, rows[0].id, todayIn(company.timezone)) : null };
   });
   revalidatePath("/", "layout");
-  redirect(`/jobs/${job}`);
+  redirect(invoice ? `/invoices/${invoice}` : `/jobs/${job}`);
 }
 const jobData = (e: Awaited<ReturnType<typeof getEstimate>>, o: EstimateOption) => ({
   customer_id: e.customer_id, title: e.title, street: e.street, unit: e.unit, city: e.city, state: e.state, zip: e.zip, address_note: e.address_note, note: e.note,

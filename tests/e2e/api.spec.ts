@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, type Page } from "@playwright/test";
-import { addCustomer, registerWithCompany } from "./helpers";
+import { addCustomer, plusIn, registerWithCompany } from "./helpers";
 
 async function makeKey(page: Page, access: "Только смотреть" | "Смотреть и добавлять") {
   await page.goto("/settings/api");
@@ -37,7 +37,7 @@ test("a website sends a lead, it becomes a job; a revoked key is dead", async ({
   await page.getByRole("link", { name: "Создать работу" }).click();
   await expect(page.getByLabel("Улица и дом")).toHaveValue("500 Test Ave");
   await expect(page.getByLabel("Имя или компания").or(page.locator("#new_customer-name"))).toHaveValue("Боб Тестов");
-  await page.getByRole("group", { name: "Работы", exact: true }).getByRole("combobox").fill("Diagnostic");
+  await (await plusIn(page, "Работы")).fill("Diagnostic");
   await page.getByRole("option", { name: "Добавить «Diagnostic»" }).click();
   await page.getByLabel("Цена, $").fill("89");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();

@@ -53,7 +53,7 @@ Stages: 1 foundation · 2 price list and jobs · 3 invoices and payments · 4 es
 | supplier | Supply | where equipment and materials are bought; purchase prices are for the owner and the office |
 | estimate, option | Смета, вариант | offer with one or more variants |
 | job | Работа | the visit or the repair; carries the line items |
-| item kind: service / equipment / material | Работы / Оборудование / Материалы | the three blocks of a job and sections of the price list |
+| item kind: service / equipment / material / warranty | Работы / Оборудование / Материалы / Гарантия | the four blocks of a document and sections of the price list; `blocks_off` leaves the total, `block_show` only changes what the customer sees |
 | invoice, revision | Счёт, версия | an invoice and its frozen sent copies |
-| issuer | От имени | the company whose name and logo a document carries |
+| issuer | От какой компании | the company whose name and logo a document carries: the base itself or one added to it (`base_id`); numbers belong to the base |
 | work mode: field / shop | Выезд / мастерская | where the job is done |

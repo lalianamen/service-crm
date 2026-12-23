@@ -1,18 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addCustomer, joinByLink, registerWithCompany } from "./helpers";
+import { addCustomer, addTyped, block, joinByLink, openLine, plusIn, registerWithCompany } from "./helpers";
 
-const block = (page: Page, name: "Работы" | "Оборудование" | "Материалы") => page.getByRole("group", { name, exact: true });
 const save = (page: Page) => page.getByRole("button", { name: "Сохранить", exact: true }).click();
-
-async function addTyped(page: Page, name: "Работы" | "Оборудование" | "Материалы", item: string, price: string) {
-  const search = block(page, name).getByRole("combobox");
-  await search.fill(item);
-  await page.getByRole("option", { name: `Добавить «${item}»` }).click();
-  const row = block(page, name).getByRole("listitem").last();
-  await expect(row.getByLabel("Цена, $")).toBeFocused();
-  await row.getByLabel("Цена, $").fill(price);
-  return row;
-}
 
 test("three blocks, a new item is offered for its section of the price list", async ({ page }) => {
   await registerWithCompany(page, "Тест", "Три блока");
@@ -21,7 +10,9 @@ test("three blocks, a new item is offered for its section of the price list", as
   // the only address of a homeowner is filled in
   await expect(page.getByLabel("Улица и дом")).toHaveValue("100 Test Ave");
 
-  const service = await addTyped(page, "Работы", "Replace capacitor", "180");
+  const service = await addTyped(page, "Работы", "Replace capacitor");
+  await expect(service.getByLabel("Цена, $")).toBeFocused();
+  await service.getByLabel("Цена, $").fill("180");
   await expect(service.getByText("Этой позиции нет в прайсе.")).toBeVisible();
   await service.getByRole("button", { name: "Сохранить в прайс" }).click();
   await expect(service.getByText("Сохранится в прайс, раздел «Работы»")).toBeVisible();
@@ -44,11 +35,11 @@ test("three blocks, a new item is offered for its section of the price list", as
 
   // next time it is found in its own block only, and a changed price can go back to the price list
   await page.goto("/jobs/new");
-  await block(page, "Материалы").getByRole("combobox").fill("capac");
+  await (await plusIn(page, "Материалы")).fill("capac");
   await expect(page.getByRole("option", { name: "Добавить «capac»" })).toBeVisible();
   await expect(page.getByRole("option", { name: /Replace capacitor/ })).toHaveCount(0);
   await block(page, "Материалы").getByRole("combobox").fill("");
-  await block(page, "Работы").getByRole("combobox").fill("capac");
+  await (await plusIn(page, "Работы")).fill("capac");
   await page.getByRole("option", { name: /Replace capacitor/ }).click();
   const row = block(page, "Работы").getByRole("listitem").first();
   await expect(row.getByLabel("Цена, $")).toHaveValue("180");
@@ -82,7 +73,7 @@ test("a finished job: a new customer, one line and a price", async ({ page }) =>
   await page.reload();
   await expect(page.getByText("Восстановлен черновик")).toBeVisible();
   await expect(page.getByLabel("Телефон клиента")).toHaveValue("8185550142");
-  await expect(block(page, "Работы").getByLabel("Цена, $")).toHaveValue("95");
+  await expect((await openLine(page, "Работы", "Clean drain")).getByLabel("Цена, $")).toHaveValue("95");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await save(page);
@@ -132,7 +123,8 @@ test("steps, undo, edit with exact history, delete and restore", async ({ page }
   await expect(page.getByText("В работе", { exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Изменить" }).click();
-  await page.getByLabel("Цена, $").fill("220");
+  await (await openLine(page, "Работы", "Replace capacitor")).getByLabel("Цена, $").fill("220");
+  await page.getByText("Скидка и налог").click();
   await page.getByLabel("Скидка", { exact: true }).fill("20");
   await save(page);
   await expect(page.getByText("Цена: $180.00 → $220.00")).toBeVisible();

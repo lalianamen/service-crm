@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
+import { readShows } from "@/domain/blocks";
 import type { Db } from "@/lib/db";
 import { searchText } from "@/lib/phone";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
@@ -36,11 +37,15 @@ export async function ensureInvoice(q: Db, companyId: string, jobId: string, dat
   if (!job) return null;
   const existing = await q.selectFrom("invoices").select("id").where("job_id", "=", jobId).where("status", "<>", "void").executeTakeFirst();
   if (existing) return existing.id;
+  // the invoice comes from the company that made the offer
+  const offer = await q
+    .selectFrom("jobs as j").innerJoin("estimate_options as o", "o.id", "j.estimate_option_id").innerJoin("estimates as e", "e.id", "o.estimate_id")
+    .select("e.issuer_id").where("j.id", "=", jobId).executeTakeFirst();
   const { payment_terms_days: terms } = await q.selectFrom("customers").select("payment_terms_days").where("id", "=", job.customer_id).executeTakeFirstOrThrow();
   const { id } = await q
     .insertInto("invoices")
     .values({
-      company_id: companyId, issuer_id: companyId, job_id: jobId, invoice_date: date, due_date: addDays(date, terms ?? DEFAULT_TERMS),
+      company_id: companyId, issuer_id: offer?.issuer_id ?? companyId, job_id: jobId, invoice_date: date, due_date: addDays(date, terms ?? DEFAULT_TERMS),
       number: sql<number>`private.next_number(${companyId}, 'invoice')`,
     })
     .returning("id")
@@ -87,7 +92,7 @@ async function snapshotOf(q: Db, companyId: string, invoice: { number: number; i
   return {
     kind: "invoice", number: invoice.number, title: job.title, ...(await issuerOf(q, invoice.issuer_id)), customer, place,
     date: invoice.invoice_date, due_date: invoice.due_date, valid_until: null, message: [job.summary, invoice.message].filter(Boolean).join("\n\n"),
-    options: [optionOf(job.id, "", job.items, { type: job.discount_type, value: job.discount_value }, job.tax_rate)],
+    options: [optionOf({ id: job.id, name: "", items: job.items, off: job.blocks_off, discount: { type: job.discount_type, value: job.discount_value }, taxRate: job.tax_rate }, readShows(job.block_show))],
     payments: payments.map(({ kind, method, amount_cents, paid_on }) => ({ kind, method, amount_cents, paid_on })),
   };
 }
@@ -149,9 +154,9 @@ export async function getMoneyStats() {
     const { rows } = await sql<{ profit: number; unknown: number }>`
       select coalesce(sum(j.total_cents - j.tax_cents - c.cost), 0)::bigint as profit, count(*) filter (where c.missing) as unknown
       from jobs j cross join lateral (
-        select coalesce(sum(round(l.quantity * k.cost_cents)), 0) as cost, coalesce(bool_or(k.cost_cents is null and l.kind <> 'service'), false) as missing
+        select coalesce(sum(round(l.quantity * k.cost_cents)), 0) as cost, coalesce(bool_or(k.cost_cents is null and l.kind in ('equipment', 'material')), false) as missing
         from line_items l left join line_item_costs k on k.line_item_id = l.id
-        where l.job_id = j.id and l.parent_id is null and l.deleted_at is null
+        where l.job_id = j.id and l.parent_id is null and l.deleted_at is null and l.kind::text <> all (j.blocks_off)
       ) c
       where j.company_id = ${company.id} and j.deleted_at is null and j.status = 'completed' and j.completed_at >= ${since}`.execute(q);
     const won = await sql<{ count: number; sum: number }>`

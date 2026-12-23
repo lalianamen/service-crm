@@ -1,13 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Pencil, Plus, X } from "lucide-react";
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isBought } from "@/domain/blocks";
 import { centsToInput, formatCents, lineTotal, parseCents } from "@/domain/money";
+import { cn } from "@/lib/utils";
 import type { JobData, JobInput } from "@/schemas/job";
 import type { Listed } from "@/server/price";
 import type en from "../../../messages/en.json";
@@ -15,10 +18,13 @@ import { readLine } from "./read-form";
 
 export type JobForm = UseFormReturn<JobInput, unknown, JobData>;
 
-/** One line of a block. `listed` is the same item in the price list: undefined for a line that is not there. */
-export function ItemRow({ form, index, listed, showTax, onRemove }: {
+/** One line of a block: reads like a document, opens for editing with a tap. `listed` is the same item in the price list: undefined for a line that is not there. */
+export function ItemRow({ form, option, index, startOpen, listed, showTax, onRemove }: {
   form: JobForm;
+  option: number;
   index: number;
+  /** Just added: the rest is to be typed. */
+  startOpen: boolean;
   listed: Listed[string] | undefined;
   showTax: boolean;
   onRemove: () => void;
@@ -29,11 +35,19 @@ export function ItemRow({ form, index, listed, showTax, onRemove }: {
   const errors = useTranslations("fieldErrors");
   const common = useTranslations("common");
   const { register, control, setValue } = form;
-  const item = useWatch({ control, name: `items.${index}` });
-  const children = useFieldArray({ control, name: `items.${index}.children`, keyName: "key" });
+  const blocks = useTranslations("blocks");
+  const [opened, setOpened] = useState(startOpen);
+  const base = `options.${option}.items.${index}` as const;
+  const item = useWatch({ control, name: base });
+  const children = useFieldArray({ control, name: `${base}.children`, keyName: "key" });
+  // the next thing to type is the price when it is not known, and the term of a warranty
+  useEffect(() => {
+    const { kind, unit, price: known } = form.getValues(base);
+    if (startOpen && !(kind === "warranty" ? unit : known)) form.setFocus(`${base}.${kind === "warranty" ? "unit" : "price"}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the line appears
+  }, []);
   if (!item) return null;
 
-  const base = `items.${index}` as const;
   const message = (name: FieldPath<JobInput>) => {
     const code = form.getFieldState(name, form.formState).error?.message;
     return code ? errors(code as keyof typeof en.fieldErrors) : undefined;
@@ -48,6 +62,7 @@ export function ItemRow({ form, index, listed, showTax, onRemove }: {
           autoComplete="off"
           inputMode={props.inputMode}
           list={props.list}
+          placeholder={props.placeholder}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
@@ -60,29 +75,53 @@ export function ItemRow({ form, index, listed, showTax, onRemove }: {
   const byChildren = line.children?.some((c) => c.price_cents > 0);
   const cents = byChildren ? lineTotal(line) : parseCents(item.price);
   const differs = listed !== undefined && Boolean(cents) && cents !== listed.price_cents;
-  const bought = item.kind !== "service";
+  const bought = isBought(item.kind);
+  const warranty = item.kind === "warranty";
   const cost = parseCents(item.cost);
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const newOffer = bought && listed !== undefined && item.supplier.trim() !== "" && typeof cost === "number"
     && !listed.suppliers.some((o) => same(o.supplier, item.supplier) && o.cost_cents === cost);
   const offer = item.price_item_id === null || differs || newOffer;
   const isNew = item.price_item_id === null;
-  const tax = (name: `items.${number}.taxable` | `items.${number}.children.${number}.taxable`) => (
+  const tax = (name: `${typeof base}.taxable` | `${typeof base}.children.${number}.taxable`) => (
     <label className="flex min-h-11 items-center gap-3 text-sm">
       <input type="checkbox" className="size-5 accent-primary" {...register(name)} />
       {price("taxable")}
     </label>
   );
 
+  if (!opened && !form.formState.errors.options?.[option]?.items?.[index]) {
+    const count = [item.quantity.trim() || "1", item.unit].filter(Boolean).join(" ");
+    const sum = lineTotal(line);
+    const facts = [
+      warranty ? item.unit : count !== "1" && (byChildren || !line.price_cents ? count : `${count} × ${formatCents(line.price_cents)}`),
+      bought && item.supplier,
+      isNew && (item.save_to_price ? t("willSave", { kind: kinds(item.kind) }) : t("notInPrice")),
+    ].filter(Boolean);
+    return (
+      <li>
+        <button type="button" aria-label={blocks("open", { name: item.name || blocks("noName") })} onClick={() => setOpened(true)}
+          className="grid min-h-12 w-full grid-cols-[1fr_auto_auto] items-center gap-x-3 px-3 py-2 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50">
+          <span className="min-w-0">
+            <span className="block font-medium break-words">{item.name || blocks("noName")}</span>
+            {facts.length > 0 && <span className="block text-sm break-words text-muted-foreground">{facts.join(" · ")}</span>}
+          </span>
+          <span className={cn("tabular-nums", !sum && "text-sm text-muted-foreground")}>{sum ? formatCents(sum) : warranty ? "" : blocks("noPrice")}</span>
+          <Pencil className="size-4 text-muted-foreground" aria-hidden />
+        </button>
+      </li>
+    );
+  }
+
   return (
-    <li className="grid gap-3 rounded-lg border p-3">
+    <li className="grid gap-3 bg-muted/40 p-3">
       <div className="flex items-end gap-2">
         {text(`${base}.name`, t("itemName"), { className: "min-w-0 flex-1" })}
         <Button type="button" variant="ghost" size="icon" aria-label={`${common("clear")}: ${item.name}`} onClick={onRemove}>
           <X aria-hidden />
         </Button>
       </div>
-      {!byChildren && (
+      {!byChildren && !warranty && (
         <div className="grid grid-cols-[4.5rem_1fr_auto] items-start gap-3">
           {text(`${base}.quantity`, t("quantity"), { inputMode: "decimal" })}
           {text(`${base}.price`, t("price"), { inputMode: "decimal" })}
@@ -91,6 +130,17 @@ export function ItemRow({ form, index, listed, showTax, onRemove }: {
             <span className="grid h-11 content-center font-semibold tabular-nums">{formatCents(lineTotal(line))}</span>
           </p>
         </div>
+      )}
+      {warranty && (
+        <>
+          <div className="grid grid-cols-2 items-start gap-3">
+            {text(`${base}.unit`, blocks("term"), { placeholder: "10 years" })}
+            {text(`${base}.price`, `${t("price")} (${common("optional")})`, { inputMode: "decimal" })}
+          </div>
+          <Field id={`items-${index}-description`} label={blocks("warrantyText")}>
+            <Textarea id={`items-${index}-description`} {...register(`${base}.description`)} />
+          </Field>
+        </>
       )}
       {bought && (
         <div className="grid gap-2">
@@ -136,7 +186,7 @@ export function ItemRow({ form, index, listed, showTax, onRemove }: {
         </div>
       )}
       {showTax && !byChildren && tax(`${base}.taxable`)}
-      <details className="group" open={children.fields.length > 0 || undefined}>
+      {!warranty && <details className="group" open={children.fields.length > 0 || undefined}>
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
           {t("details")}
@@ -173,13 +223,14 @@ export function ItemRow({ form, index, listed, showTax, onRemove }: {
             </Button>
           </div>
         </div>
-      </details>
+      </details>}
       {byChildren && (
         <p className="flex justify-between font-semibold tabular-nums">
           <span>{t("lineTotal")}</span>
           {formatCents(lineTotal(line))}
         </p>
       )}
+      <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setOpened(false)}><Check aria-hidden />{blocks("close")}</Button>
     </li>
   );
 }

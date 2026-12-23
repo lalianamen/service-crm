@@ -1,8 +1,8 @@
 import { z } from "zod";
+import { blockShows, itemKinds } from "@/domain/blocks";
 import { parseCents, parseNumber } from "@/domain/money";
 
-export const itemKinds = ["service", "equipment", "material"] as const;
-export type ItemKind = (typeof itemKinds)[number];
+export { itemKinds, type ItemKind } from "@/domain/blocks";
 
 const text = (max: number) => z.string().trim().max(max, "too_long");
 const MAX = 1_000_000_000;
@@ -62,6 +62,37 @@ export const itemSchema = z.object({
   children: z.array(childSchema).max(50),
 });
 
+/** The blocks with their lines and total. A job has one such set, an estimate one for each option. */
+export const optionSchema = z
+  .object({
+    /** Of a saved option of an estimate. */
+    id: z.uuid().nullable(),
+    name: text(200),
+    items: z.array(itemSchema).max(200),
+    /** Blocks that are switched off: kept, but not counted and not in the document. */
+    off: z.array(z.enum(itemKinds)),
+    discount_type: z.enum(["amount", "percent"]),
+    discount: z.string(),
+    tax_rate: percent,
+  })
+  .superRefine((option, ctx) => {
+    option.items.forEach((item, i) =>
+      item.children.forEach((child, k) => {
+        if (!child.name && child.price) ctx.addIssue({ code: "custom", path: ["items", i, "children", k, "name"], message: "name_required" });
+      }),
+    );
+    if (readDiscount(option.discount_type, option.discount) === undefined)
+      ctx.addIssue({ code: "custom", path: ["discount"], message: option.discount_type === "percent" ? "bad_percent" : "bad_money" });
+  })
+  .transform(({ discount, ...option }) => ({
+    ...option,
+    // always in one order, so that the same choice is not a change
+    off: itemKinds.filter((kind) => option.off.includes(kind)),
+    discount_value: readDiscount(option.discount_type, discount) ?? 0,
+    items: option.items.map((item) => ({ ...item, children: item.children.filter((c) => c.name) })),
+  }));
+
+const show = z.enum(blockShows);
 export const jobSchema = z
   .object({
     customer_id: z.uuid().nullable(),
@@ -90,13 +121,12 @@ export const jobSchema = z
     lead_id: z.uuid().nullable().default(null),
     /** The job this visit returns to under warranty. */
     callback_of: z.uuid().nullable(),
-    discount_type: z.enum(["amount", "percent"]),
-    discount: z.string(),
-    tax_rate: percent,
     assignees: z.array(z.uuid()).max(50),
-    items: z.array(itemSchema).max(200),
-    /** Only in an estimate: the option being edited, and what the customer reads. */
-    estimate: z.object({ option_name: text(200), valid_until: z.iso.date("bad_date"), message: text(5000) }).nullable(),
+    options: z.array(optionSchema).min(1).max(10),
+    /** What the customer sees of each block. */
+    show: z.object({ service: show, equipment: show, material: show, warranty: show }),
+    /** Only in an estimate. */
+    estimate: z.object({ valid_until: z.iso.date("bad_date"), message: text(5000), issuer_id: z.uuid() }).nullable(),
   })
   .superRefine((job, ctx) => {
     if (!job.customer_id && !job.new_customer?.name && !job.new_customer?.phone)
@@ -105,21 +135,8 @@ export const jobSchema = z
       ctx.addIssue({ code: "custom", path: ["new_customer", "phone"], message: "bad_phone" });
     if (!job.place.street && (job.place.unit || job.place.city || job.place.zip))
       ctx.addIssue({ code: "custom", path: ["place", "street"], message: "street_required" });
-    job.items.forEach((item, i) =>
-      item.children.forEach((child, k) => {
-        if (!child.name && child.price)
-          ctx.addIssue({ code: "custom", path: ["items", i, "children", k, "name"], message: "name_required" });
-      }),
-    );
-    const value = readDiscount(job.discount_type, job.discount);
-    if (value === undefined) ctx.addIssue({ code: "custom", path: ["discount"], message: job.discount_type === "percent" ? "bad_percent" : "bad_money" });
   })
-  .transform(({ discount, tags, ...job }) => ({
-    ...job,
-    tags: readTags(tags),
-    discount_value: readDiscount(job.discount_type, discount) ?? 0,
-    items: job.items.map((item) => ({ ...item, children: item.children.filter((c) => c.name) })),
-  }));
+  .transform(({ tags, ...job }) => ({ ...job, tags: readTags(tags) }));
 
 export const readTags = (value: string) => {
   const tags = new Map<string, string>();
@@ -139,7 +156,12 @@ export function readDiscount(type: "amount" | "percent", value: string) {
 
 export type JobInput = z.input<typeof jobSchema>;
 export type JobData = z.output<typeof jobSchema>;
-export type ItemInput = JobInput["items"][number];
+export type OptionInput = JobInput["options"][number];
+export type OptionData = JobData["options"][number];
+export type ItemInput = OptionInput["items"][number];
+
+/** Empty blocks. The warranty waits switched off: not every work has one. */
+export const emptyOption = (taxRate: number): OptionInput => ({ id: null, name: "", items: [], off: ["warranty"], discount_type: "amount", discount: "", tax_rate: String(taxRate) });
 
 export const jobTabs = ["all", "open", "unscheduled", "scheduled", "active", "completed", "canceled", "deleted"] as const;
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).catch("");

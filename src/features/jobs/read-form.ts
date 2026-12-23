@@ -1,5 +1,6 @@
 import { calculate, parseCents, parseNumber, type Line } from "@/domain/money";
-import { readDiscount, type ItemInput, type JobInput } from "@/schemas/job";
+import { active } from "@/domain/blocks";
+import { readDiscount, type ItemInput, type OptionInput } from "@/schemas/job";
 
 type Typed = { quantity: string; price: string; taxable: boolean };
 
@@ -11,5 +12,5 @@ const read = ({ quantity, price, taxable }: Typed): Line => ({
 });
 export const readLine = (item: ItemInput): Line => ({ ...read(item), children: item.children.map(read) });
 
-export const readTotals = (job: Pick<JobInput, "items" | "discount" | "discount_type" | "tax_rate">) =>
-  calculate(job.items.map(readLine), { type: job.discount_type, value: readDiscount(job.discount_type, job.discount) ?? 0 }, parseNumber(job.tax_rate, 3) ?? 0);
+export const readTotals = (option: Pick<OptionInput, "items" | "off" | "discount" | "discount_type" | "tax_rate">) =>
+  calculate(active(option.items, option.off).map(readLine), { type: option.discount_type, value: readDiscount(option.discount_type, option.discount) ?? 0 }, parseNumber(option.tax_rate, 3) ?? 0);

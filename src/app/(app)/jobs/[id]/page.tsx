@@ -6,8 +6,10 @@ import { PageHeader, Panel } from "@/components/panel";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
+import { active, isBought } from "@/domain/blocks";
 import { formatCents, lineTotal } from "@/domain/money";
 import { LicenseWarning } from "@/features/documents/license-warning";
+import { Stages } from "@/features/documents/stages";
 import { MoneyPanel } from "@/features/documents/money-panel";
 import { HistoryList } from "@/features/customers/history-list";
 import { JobFiles } from "@/features/jobs/job-files";
@@ -45,6 +47,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
     iso && format.dateTime(new Date(iso), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: company.timezone });
   const cityLine = [job.city, [job.state, job.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const { totals } = job;
+  const counted = active(job.items, job.blocks_off);
   const iconLink = buttonClass({ variant: "secondary", size: "icon" });
   return (
     <>
@@ -59,6 +62,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           )
         }
       />
+      {manager && <Stages at="job" estimate={job.estimate} job={job} invoice={money?.invoice ?? null} />}
       <div className="grid gap-4">
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           {t("jobs.number", { number: job.number })}
@@ -91,7 +95,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             </form>
           </div>
         )}
-        {manager && job.status !== "completed" && job.status !== "canceled" && <LicenseWarning total={totals.total} />}
+        {manager && job.status !== "completed" && job.status !== "canceled" && <LicenseWarning total={totals.total} license={company.license_number} />}
         {!job.deleted_at && (
           <Panel title={t("jobs.steps")}>
             <JobSteps
@@ -114,14 +118,14 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           <Panel
             title={t("jobs.items")}
             action={
-              !job.deleted_at && job.items.some((i) => i.kind !== "service") && (
+              !job.deleted_at && counted.some((i) => isBought(i.kind)) && (
                 <Link href={`/jobs/${job.id}/pick-list`} className={buttonClass({ variant: "outline", size: "sm" })}><ListChecks aria-hidden />{t("pickList.title")}</Link>
               )
             }
           >
-            {job.items.length === 0 && <p className="text-muted-foreground">{t("jobs.noItems")}</p>}
+            {counted.length === 0 && <p className="text-muted-foreground">{t("jobs.noItems")}</p>}
             {itemKinds.map((kind) => {
-              const lines = job.items.filter((i) => i.kind === kind);
+              const lines = counted.filter((i) => i.kind === kind);
               return lines.length > 0 && (
                 <section key={kind} className="mb-4" aria-label={t(`kinds.${kind}`)}>
                   <h3 className="border-b pb-1 text-sm font-semibold text-muted-foreground">{t(`kinds.${kind}`)}</h3>
@@ -130,11 +134,11 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                       <li key={line.id} className="grid grid-cols-[1fr_auto] gap-x-4 py-2">
                         <span className="min-w-0 break-words">
                           {line.name}
-                          {line.quantity !== 1 && (
+                          {line.kind === "warranty" ? line.unit && <span className="text-muted-foreground"> {line.unit}</span> : line.quantity !== 1 && (
                             <span className="text-muted-foreground"> {line.quantity}{line.unit && ` ${line.unit}`} × {formatCents(line.price_cents)}</span>
                           )}
                         </span>
-                        <span className="text-right tabular-nums">{formatCents(lineTotal(line))}</span>
+                        <span className="text-right tabular-nums">{(line.kind !== "warranty" || lineTotal(line) > 0) && formatCents(lineTotal(line))}</span>
                         {line.description && <span className="col-span-2 text-sm break-words whitespace-pre-line text-muted-foreground">{line.description}</span>}
                         {line.children.map((child) => (
                           <span key={child.id} className="col-span-2 grid grid-cols-[1fr_auto] gap-4 border-l-2 pl-3 text-sm">
@@ -148,6 +152,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                 </section>
               );
             })}
+            {manager && itemKinds.filter((k) => job.blocks_off.includes(k) && job.items.some((i) => i.kind === k)).map((kind) => (
+              <p key={kind} className="mb-3 text-sm text-muted-foreground"><span className="font-semibold">{t(`kinds.${kind}`)}.</span> {t("blocks.offNote")} {t("blocks.kept", { count: job.items.filter((i) => i.kind === kind).length })}</p>
+            ))}
             <dl className="grid grid-cols-[1fr_auto] gap-y-1 border-t pt-3 tabular-nums">
               {(totals.discount > 0 || totals.tax > 0) && (
                 <>

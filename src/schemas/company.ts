@@ -41,6 +41,10 @@ export const companySchema = z.object({
   }),
 });
 
+/** A company over the base of another one: only what stands in documents. */
+export const issuerSchema = companySchema.omit({ industry: true, work_mode: true, default_tax_rate: true, warn_limit_cents: true });
+export const newIssuerSchema = newCompanySchema.omit({ industry: true });
+
 export const invitationSchema = z.object({
   role: z.enum(["office", "technician"]),
   label: text(100),

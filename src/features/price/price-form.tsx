@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption as Option } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { centsToInput, formatCents, margins, parseCents } from "@/domain/money";
+import { isBought } from "@/domain/blocks";
 import type { ItemKind } from "@/schemas/job";
 import type { Offer } from "@/server/price";
 import { savePriceItem } from "@/server/price-actions";
@@ -87,7 +88,7 @@ export function PriceForm({ kind, item, categories, suppliers, requestId }: {
             </p>
           ) : null}
           <input type="hidden" name="suppliers" value={JSON.stringify(typed.map(({ name, cost }) => ({ name, cost })))} />
-          {kind !== "service" && (
+          {isBought(kind) && (
             <fieldset className="col-span-2 grid gap-3 rounded-lg border p-3">
               <legend className="px-1 text-sm font-medium">{t("offers")}</legend>
               {offers.length === 0 && <p className="text-sm text-muted-foreground">{t("offersHint")}</p>}
@@ -128,8 +129,8 @@ export function PriceForm({ kind, item, categories, suppliers, requestId }: {
           <Field id="code" label={t("code")}>
             <Input {...bind("code")} maxLength={100} autoComplete="off" />
           </Field>
-          <Field id="unit" label={t("unit")}>
-            <Input {...bind("unit")} maxLength={30} placeholder={t("unitHint")} autoComplete="off" />
+          <Field id="unit" label={t(kind === "warranty" ? "term" : "unit")}>
+            <Input {...bind("unit")} maxLength={30} placeholder={t(kind === "warranty" ? "termHint" : "unitHint")} autoComplete="off" />
           </Field>
           <Field id="description" label={t("description")} className="col-span-2">
             <Textarea {...bind("description")} maxLength={5000} />

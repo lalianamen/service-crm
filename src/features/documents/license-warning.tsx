@@ -5,9 +5,9 @@ import { requireCompany } from "@/server/context";
 export const CSLB_LICENSE = "https://www.cslb.ca.gov/Resources/PressReleases/2024/AB2622.FINAL.pdf";
 
 /** A reminder, never a lock: no license number, and the sum reaches the limit from the settings. */
-export async function LicenseWarning({ total }: { total: number }) {
+export async function LicenseWarning({ total, license }: { total: number; license: string | null }) {
   const { company } = await requireCompany();
-  if (company.industry === "shop" || company.license_number || !company.warn_limit_cents || total < company.warn_limit_cents) return null;
+  if (company.industry === "shop" || license || !company.warn_limit_cents || total < company.warn_limit_cents) return null;
   const t = await getTranslations("warnings");
   return (
     <p className="rounded-xl bg-warning p-4 text-warning-foreground print:hidden">

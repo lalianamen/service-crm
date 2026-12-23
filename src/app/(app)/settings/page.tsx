@@ -20,7 +20,7 @@ export default async function SettingsPage() {
           ["/settings/company", "company", "companyHint"],
           ["/settings/team", "team", "teamHint"],
           ["/settings/api", "api", "apiHint"],
-          ["/settings/phone", "phone", "phoneHint"],
+          ["/settings/phone", "telephony", "telephonyHint"],
           ["/settings/import", "import", "importHint"],
           ["/settings/backup", "backup", "backupHint"],
         ] as const)

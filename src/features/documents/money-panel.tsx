@@ -1,11 +1,9 @@
 import { randomUUID } from "node:crypto";
-import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Plus, Receipt } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { Panel } from "@/components/panel";
 import { SubmitButton } from "@/components/submit-button";
-import { buttonClass } from "@/components/ui/button";
 import { centsToInput, formatCents } from "@/domain/money";
 import { createInvoice, deletePayment } from "@/server/invoice-actions";
 import type { JobMoney } from "@/server/invoices";
@@ -23,17 +21,13 @@ export async function MoneyPanel({ job, money, today, canChange, showInvoice }: 
   return (
     <Panel title={t("title")} action={<PayBadge status={money.status} />}>
       <div className="grid gap-4">
-        {showInvoice &&
-          (money.invoice ? (
-            <Link href={`/invoices/${money.invoice.id}`} className={buttonClass({ variant: "outline" })}><Receipt aria-hidden />{t("invoice", { number: money.invoice.number })}</Link>
-          ) : (
-            canChange && (
-              <form action={createInvoice}>
-                <input type="hidden" name="job" value={job} />
-                <SubmitButton className="w-full"><Receipt aria-hidden />{t("createInvoice")}</SubmitButton>
-              </form>
-            )
-          ))}
+        {/* an invoice that is there already is one step further in the stages on top */}
+        {showInvoice && !money.invoice && canChange && (
+          <form action={createInvoice}>
+            <input type="hidden" name="job" value={job} />
+            <SubmitButton className="w-full"><Receipt aria-hidden />{t("createInvoice")}</SubmitButton>
+          </form>
+        )}
         <dl className="grid grid-cols-[1fr_auto] gap-y-1 tabular-nums">
           <dt>{t("total")}</dt><dd className="text-right">{formatCents(money.total)}</dd>
           <dt>{t("paid")}</dt><dd className="text-right">{formatCents(money.paid)}</dd>

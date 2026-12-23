@@ -63,7 +63,7 @@ export default async function MergePage({ params, searchParams }: PageProps<"/cu
       <PageHeader title={t("merge.title")} />
       <p className="mb-4 text-muted-foreground">{t("merge.find", { name: keep.display_name })}</p>
       <form role="search" className="mb-4 flex gap-2">
-        <Input name="q" type="search" defaultValue={search.q} aria-label={t("merge.search")} placeholder={t("nav.search")} />
+        <Input name="q" type="search" defaultValue={search.q} aria-label={t("merge.search")} placeholder={t("customers.search")} />
         <Button type="submit" variant="secondary">{t("common.search")}</Button>
       </form>
       {rows.length > 0 ? (

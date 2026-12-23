@@ -71,6 +71,8 @@ export const jobSchema = z
     work_mode: z.enum(["field", "shop"]),
     place: z.object({ street: text(300), unit: text(50), city: text(100), state: text(50), zip: text(20), note: text(1000) }),
     scheduled: localTime,
+    /** How long the visit takes; empty: not said. */
+    minutes: z.string().regex(/^\d{0,4}$/).default(""),
     /** Filled for a job that is done already. */
     completed: localTime,
     /** How a finished job was paid at once; empty: not paid yet. */

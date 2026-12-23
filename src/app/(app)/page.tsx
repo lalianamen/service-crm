@@ -4,13 +4,15 @@ import { EmptyState, PageHeader, Panel } from "@/components/panel";
 import { buttonClass } from "@/components/ui/button";
 import { JobList } from "@/features/jobs/job-list";
 import { formatCents } from "@/domain/money";
+import { Agenda } from "@/features/schedule/agenda";
 import { HistoryList } from "@/features/customers/history-list";
 import { customerListSchema } from "@/schemas/customer";
 import { requireCompany } from "@/server/context";
 import { getHistory, listCustomers } from "@/server/customers";
 import { findEstimates } from "@/server/estimates";
-import { findInvoices, getMoneyStats } from "@/server/invoices";
+import { findInvoices, getMoneyStats, todayIn } from "@/server/invoices";
 import { getJobStats, listJobs, listMyJobs } from "@/server/jobs";
+import { getVisits } from "@/server/schedule";
 import { getSignInMethods } from "@/server/sign-in-methods";
 
 export default async function HomePage() {
@@ -31,7 +33,8 @@ export default async function HomePage() {
     );
   }
 
-  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events] = await Promise.all([
+  const today = todayIn(company.timezone);
+  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events, visits] = await Promise.all([
     getSignInMethods(),
     listCustomers(customerListSchema.parse({})),
     listCustomers(customerListSchema.parse({ filter: "needs_details" })),
@@ -42,6 +45,7 @@ export default async function HomePage() {
     findEstimates({ tab: "open" }, 1),
     listJobs({}),
     getHistory(undefined, 30),
+    getVisits(today, today),
   ]);
   const card = "grid content-start gap-1 rounded-xl border bg-card p-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
@@ -62,6 +66,13 @@ export default async function HomePage() {
           />
         ) : (
           <div className="grid gap-4">
+            <section aria-label={t("home.today")} className="grid gap-3">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">{t("home.today")}</h2>
+                <Link href="/schedule" className={buttonClass({ variant: "ghost" })}>{t("nav.schedule")}</Link>
+              </div>
+              {visits.length ? <Agenda visits={visits} /> : <p className="text-muted-foreground">{t("home.todayEmpty")}</p>}
+            </section>
             <section aria-label={t("jobs.title")} className="grid gap-3">
               <h2 className="text-lg font-semibold">{t("jobs.title")}</h2>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

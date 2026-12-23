@@ -8,29 +8,22 @@ type Item = {
   href: string;
   icon: LucideIcon;
   technician?: true;
-  /** Stage that builds the section; unset when it works already. */
-  stage?: number;
 };
 
 export const navItems: Item[] = [
   { key: "home", href: "/", icon: Home, technician: true },
-  { key: "schedule", href: "/schedule", icon: CalendarDays, technician: true, stage: 6 },
+  { key: "schedule", href: "/schedule", icon: CalendarDays, technician: true },
   { key: "customers", href: "/customers", icon: Users },
   { key: "estimates", href: "/estimates", icon: FileText },
   { key: "jobs", href: "/jobs", icon: ClipboardList, technician: true },
   { key: "invoices", href: "/invoices", icon: Receipt },
   { key: "priceBook", href: "/price-book", icon: Tags },
-  { key: "reports", href: "/reports", icon: BarChart3, stage: 6 },
+  { key: "reports", href: "/reports", icon: BarChart3 },
   { key: "settings", href: "/settings", icon: Settings, technician: true },
 ];
 
 export function navFor(role: Role) {
   return role === "technician" ? navItems.filter((i) => i.technician) : navItems;
-}
-
-/** A section that a later stage builds. A button to create something else there would look like the way to make an estimate. */
-export function isSoon(pathname: string) {
-  return navItems.some((i) => i.stage && isActive(i.href, pathname));
 }
 
 export function isActive(href: string, pathname: string) {

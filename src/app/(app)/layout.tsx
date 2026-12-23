@@ -27,7 +27,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           </div>
           {manager && (
             <>
-              <form action="/customers" role="search" className="relative min-w-0 flex-1 md:max-w-md">
+              <form action="/search" role="search" className="relative min-w-0 flex-1 md:max-w-md">
                 <Search className="pointer-events-none absolute top-3 left-3 size-5 text-muted-foreground" aria-hidden />
                 <Input name="q" type="search" aria-label={t("search")} placeholder={t("search")} className="pl-10" />
               </form>

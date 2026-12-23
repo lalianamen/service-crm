@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { calculate, lineTotal, parseCents } from "@/domain/money";
 import type { JobStatus } from "@/lib/database.types";
+import { searchText } from "@/lib/phone";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
 import type { PayStatus } from "@/schemas/document";
 import type { JobListQuery } from "@/schemas/job";
@@ -44,7 +45,7 @@ async function findJobs(query: Filter, limit: number, offset: number) {
   const midnight = (day: string) => fromLocalInput(`${day}T00:00`, company.timezone);
   const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00Z`) + 86_400_000).toISOString().slice(0, 10);
   const filter = JSON.stringify({
-    q: query.q,
+    q: query.q && searchText(query.q),
     tab: query.tab,
     customer: query.customerId,
     callback_of: query.callbackOf,

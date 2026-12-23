@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
 import { centsToInput } from "@/domain/money";
+import { searchText } from "@/lib/phone";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
 import type { EstimateListQuery, Snapshot } from "@/schemas/document";
 import type { JobInput } from "@/schemas/job";
@@ -25,7 +26,7 @@ export type EstimateRow = {
 export async function findEstimates(query: Partial<EstimateListQuery> & { customerId?: string }, limit = ESTIMATE_PAGE) {
   const { db, company } = await requireCompany(MANAGERS);
   const filter = JSON.stringify({
-    tab: query.tab, q: query.q || undefined, customer: query.customerId,
+    tab: query.tab, q: (query.q && searchText(query.q)) || undefined, customer: query.customerId,
     from: query.from ? fromLocalInput(`${query.from}T00:00`, company.timezone) : undefined,
     to: query.to ? fromLocalInput(`${addDays(query.to, 1)}T00:00`, company.timezone) : undefined,
   });

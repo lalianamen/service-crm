@@ -8,7 +8,6 @@ import type { CustomerListQuery } from "@/schemas/customer";
 /** A plain GET form: the filters live in the address, so a list can be bookmarked or sent. */
 export async function CustomerFilters({ query, sources }: { query: CustomerListQuery; sources: string[] }) {
   const t = await getTranslations("customers");
-  const nav = await getTranslations("nav");
   const active = query.filter !== "all" || query.type || query.source || query.sort !== "recent";
   return (
     <details className="group mb-4 rounded-xl border bg-card" open={Boolean(active)}>
@@ -17,7 +16,7 @@ export async function CustomerFilters({ query, sources }: { query: CustomerListQ
         <ChevronDown className="ml-auto size-5 text-muted-foreground group-open:rotate-180" aria-hidden />
       </summary>
       <form className="grid gap-3 p-4 pt-1 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,1fr)_auto]" key={JSON.stringify(query)}>
-        <Input name="q" type="search" defaultValue={query.q} aria-label={nav("search")} placeholder={nav("search")} />
+        <Input name="q" type="search" defaultValue={query.q} aria-label={t("search")} placeholder={t("search")} />
         <NativeSelect name="filter" defaultValue={query.filter} aria-label={t("filters")} className="w-full">
           <Option value="all">{t("filterAll")}</Option>
           <Option value="needs_details">{t("filterNeedsDetails")}</Option>

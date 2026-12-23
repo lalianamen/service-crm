@@ -10,14 +10,14 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/server/context";
-import { isActive, isSoon, navFor } from "./nav";
+import { isActive, navFor } from "./nav";
 
 function List({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   return (
     <ul className="grid gap-0.5">
-      {navFor(role).map(({ key, href, icon: Icon, stage }) => {
+      {navFor(role).map(({ key, href, icon: Icon }) => {
         const active = isActive(href, pathname);
         return (
           <li key={key}>
@@ -28,7 +28,6 @@ function List({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
               className={cn(
                 "flex min-h-11 items-center gap-3 rounded-lg px-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
                 active && "bg-secondary font-semibold text-secondary-foreground",
-                stage && !active && "text-muted-foreground",
               )}
             >
               <Icon className="size-5" aria-hidden />
@@ -57,7 +56,7 @@ const creatable = [
   { key: "newCustomer", href: "/customers/new", icon: UserPlus },
 ] as const;
 
-/** What can be made, from any ready section. The trigger is a button of the header or a tab of the phone menu. */
+/** What can be made. The trigger is a button of the header or a tab of the phone menu. */
 function CreateMenu({ trigger }: { trigger: ReactElement }) {
   const t = useTranslations("nav");
   return (
@@ -78,7 +77,6 @@ function CreateMenu({ trigger }: { trigger: ReactElement }) {
 /** The button in the header of a computer. */
 export function CreateButton() {
   const t = useTranslations("nav");
-  if (isSoon(usePathname())) return null;
   return (
     <CreateMenu
       trigger={
@@ -96,7 +94,7 @@ export function BottomNav({ role }: { role: Role }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const manager = role !== "technician";
-  const tabs = navFor(role).filter((i) => (manager ? ["home", "customers", "jobs"] : ["home", "jobs"]).includes(i.key));
+  const tabs = navFor(role).filter((i) => (manager ? ["home", "customers", "jobs"] : ["home", "schedule", "jobs"]).includes(i.key));
   const tab = "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50";
   return (
     <nav
@@ -114,7 +112,7 @@ export function BottomNav({ role }: { role: Role }) {
           {t(key)}
         </Link>
       ))}
-      {manager && !isSoon(pathname) && (
+      {manager && (
         <CreateMenu
           trigger={
             <button type="button" className={cn(tab, "text-foreground")}>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { sql } from "kysely";
 import { z } from "zod";
 import { calculate } from "@/domain/money";
+import { shift } from "@/domain/schedule";
 import { fromLocalInput } from "@/lib/time";
 import { jobListSchema, jobQueryString, jobSchema, pickedSchema, statusSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
@@ -58,6 +59,7 @@ export async function saveJob(input: {
         ...(job.work_mode === "field" && place.street ? { ...place, address_note: place.note, note: undefined } : {}),
         note: job.note,
         scheduled_start: time(job.scheduled),
+        scheduled_end: job.scheduled && Number(job.minutes) ? time(shift(job.scheduled, Number(job.minutes))) : null,
         completed_at: time(job.completed),
         discount_type: job.discount_type,
         discount_value: job.discount_value,

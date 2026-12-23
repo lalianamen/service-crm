@@ -27,6 +27,9 @@ import type { ErrorCode } from "@/server/result";
 import type { Template } from "@/server/templates";
 import type en from "../../../messages/en.json";
 import { ChosenCustomer, CustomerSearch } from "./customer-picker";
+import { ClashWarning, durationsWith } from "@/features/schedule/clash-warning";
+import { checkTime } from "@/server/schedule-actions";
+import type { Clash } from "@/server/schedule";
 import { readDraft, writeDraft } from "./draft";
 import { ItemRow } from "./item-row";
 import { ItemSearch } from "./item-search";
@@ -124,6 +127,22 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
     state.current.saved = true;
     window.location.reload();
   };
+
+  // Two visits at one time are allowed, but not unnoticed.
+  const [scheduled, minutes, assignees] = useWatch({ control, name: ["scheduled", "minutes", "assignees"] });
+  const [clashes, setClashes] = useState<Clash[]>([]);
+  const chosenPeople = assignees.join();
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(async () => {
+      const found = scheduled && !estimate ? await checkTime({ id: job?.id ?? null, start: scheduled, minutes: minutes ?? "", people: chosenPeople ? chosenPeople.split(",") : [] }).catch(() => []) : [];
+      if (current) setClashes(found);
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [scheduled, minutes, chosenPeople, job?.id, estimate]);
 
   // Places of the chosen customer. A homeowner's only address is filled in; an office never is.
   useEffect(() => {
@@ -413,7 +432,18 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
         <div className="grid gap-4 sm:grid-cols-2">
           {done
             ? input("completed", t("jobs.completed"), { type: "datetime-local" })
-            : input("scheduled", t("jobs.scheduled"), { type: "datetime-local", hint: t("common.optional") })}
+            : (
+              <>
+                {input("scheduled", t("jobs.scheduled"), { type: "datetime-local", hint: t("common.optional") })}
+                <Field id="minutes" label={t("schedule.duration")}>
+                  <NativeSelect id="minutes" className="w-full" {...register("minutes")}>
+                    <Option value="">{t("schedule.notSaid")}</Option>
+                    {durationsWith(minutes).map((m) => <Option key={m} value={m}>{t("schedule.minutes", { hours: Math.floor(m / 60), minutes: m % 60 })}</Option>)}
+                  </NativeSelect>
+                </Field>
+                <ClashWarning clashes={clashes} className="sm:col-span-2" />
+              </>
+            )}
           {done && !job && (
             <Field id="paid" label={t("payments.atOnce")} hint={t("payments.atOnceHint")}>
               <NativeSelect id="paid" className="w-full" {...register("paid")}>

@@ -46,6 +46,7 @@ export function jobToInput(job: Job, listed: Listed, timezone: string, use: "edi
     work_mode: job.work_mode,
     place: { street: job.street, unit: job.unit, city: job.city, state: job.state || "CA", zip: job.zip, note: job.address_note },
     scheduled: time(job.scheduled_start),
+    minutes: edit && job.scheduled_start && job.scheduled_end ? String(Math.round((Date.parse(job.scheduled_end) - Date.parse(job.scheduled_start)) / 60_000)) : "",
     completed: job.status === "completed" ? time(job.completed_at) : "",
     paid: "",
     estimate: null,

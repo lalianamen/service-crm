@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
+import { searchText } from "@/lib/phone";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
 import type { InvoiceListQuery, PayStatus, PaymentMethod, Snapshot } from "@/schemas/document";
 import { MANAGERS, requireCompany } from "./context";
@@ -24,7 +25,7 @@ export type InvoiceRow = {
 
 export async function findInvoices(query: Partial<InvoiceListQuery> & { customerId?: string }, limit = INVOICE_PAGE) {
   const { db, company } = await requireCompany(MANAGERS);
-  const filter = JSON.stringify({ tab: query.tab, q: query.q || undefined, from: query.from || undefined, to: query.to || undefined, customer: query.customerId });
+  const filter = JSON.stringify({ tab: query.tab, q: (query.q && searchText(query.q)) || undefined, from: query.from || undefined, to: query.to || undefined, customer: query.customerId });
   const { rows } = await db((q) => sql<InvoiceRow>`select * from list_invoices(${company.id}, ${filter}::jsonb, ${limit}, ${((query.page ?? 1) - 1) * INVOICE_PAGE})`.execute(q));
   return { rows, total: rows[0]?.total ?? 0, sum: rows[0]?.sum_cents ?? 0, balance: rows[0]?.sum_balance_cents ?? 0 };
 }

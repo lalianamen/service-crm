@@ -28,9 +28,13 @@ export const env = {
   get geoapifyKey() {
     return process.env.GEOAPIFY_API_KEY || null;
   },
-  /** Claude API. Without it the assistant is hidden and everything else works. */
+  /** Claude API. Without it the assistant says what it needs and everything else works. */
   get anthropicKey() {
     return process.env.ANTHROPIC_API_KEY || null;
+  },
+  /** The key and the address came from the hosting, not from the owner: paid with the free credits that keep the site running. */
+  get freeAssistant() {
+    return Boolean(process.env.ANTHROPIC_BASE_URL);
   },
   /** Twilio calls the site; this token proves that it is Twilio. Without it there is no telephony. */
   get twilioToken() {

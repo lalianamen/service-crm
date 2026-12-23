@@ -292,7 +292,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       {callbackNumber && <p className="rounded-xl bg-secondary p-4 text-secondary-foreground">{t("jobs.callbackNote", { number: callbackNumber })}</p>}
 
       <div data-wide className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       <Panel title={t("jobs.customer")}>
         {customerId ? (
           <div className="grid gap-3">
@@ -435,7 +435,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       )}
 
       </div>
-      <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
       {estimate && (
         <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2">

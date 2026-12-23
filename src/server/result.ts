@@ -44,6 +44,7 @@ export type ErrorCode =
   | "bad_webhook"
   | "assistant_off"
   | "assistant_failed"
+  | "assistant_limit"
   | "wrong_credentials"
   | "weak_password"
   | "wrong_password"

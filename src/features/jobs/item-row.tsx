@@ -14,12 +14,14 @@ import { cn } from "@/lib/utils";
 import type { JobData, JobInput } from "@/schemas/job";
 import type { Listed } from "@/server/price";
 import type en from "../../../messages/en.json";
+import { Dictation } from "./dictation";
+import { MagicButton, MagicDescription } from "./magic";
 import { readLine } from "./read-form";
 
 export type JobForm = UseFormReturn<JobInput, unknown, JobData>;
 
 /** One line of a block: reads like a document, opens for editing with a tap. `listed` is the same item in the price list: undefined for a line that is not there. */
-export function ItemRow({ form, option, index, startOpen, full, listed, showTax, onCopy, onRemove }: {
+export function ItemRow({ form, option, index, startOpen, full, listed, showTax, planned, assistant, onCopy, onRemove }: {
   form: JobForm;
   option: number;
   index: number;
@@ -29,6 +31,10 @@ export function ItemRow({ form, option, index, startOpen, full, listed, showTax,
   full: boolean;
   listed: Listed[string] | undefined;
   showTax: boolean;
+  /** The document is an estimate: work to come. */
+  planned: boolean;
+  /** The assistant is connected. */
+  assistant: boolean;
   onCopy: () => void;
   onRemove: () => void;
 }) {
@@ -40,6 +46,8 @@ export function ItemRow({ form, option, index, startOpen, full, listed, showTax,
   const { register, control, setValue } = form;
   const blocks = useTranslations("blocks");
   const [opened, setOpened] = useState(startOpen || full);
+  const [magic, setMagic] = useState(false);
+  const magicText = useTranslations("assistant");
   const base = `options.${option}.items.${index}` as const;
   const item = useWatch({ control, name: base });
   const children = useFieldArray({ control, name: `${base}.children`, keyName: "key" });
@@ -74,6 +82,29 @@ export function ItemRow({ form, option, index, startOpen, full, listed, showTax,
       </Field>
     );
   };
+  const describe = (value: string) => setValue(`${base}.description`, value.slice(0, 5000), { shouldDirty: true });
+  const description = (label: string, placeholder?: string) => (
+    <div className="grid gap-3">
+      <Field id={`items-${index}-description`} label={label} action={
+        <div className="flex items-start">
+          <Dictation english read={() => form.getValues(`${base}.description`)} write={describe} />
+          <MagicButton label={magicText("titleText")} open={magic} onClick={() => setMagic(!magic)} />
+        </div>
+      }>
+        <Textarea id={`items-${index}-description`} className="min-h-24" placeholder={placeholder} {...register(`${base}.description`)} />
+      </Field>
+      {magic && (
+        <MagicDescription
+          id={`items-${index}-magic`}
+          planned={planned}
+          available={assistant}
+          line={() => ({ kind: item.kind, name: form.getValues(`${base}.name`), current: form.getValues(`${base}.description`) })}
+          onTake={(value) => { describe(value); setMagic(false); }}
+          onClose={() => setMagic(false)}
+        />
+      )}
+    </div>
+  );
   const line = readLine(item);
   const byChildren = line.children?.some((c) => c.price_cents > 0);
   const cents = byChildren ? lineTotal(line) : parseCents(item.price);
@@ -141,9 +172,7 @@ export function ItemRow({ form, option, index, startOpen, full, listed, showTax,
             {text(`${base}.unit`, blocks("term"), { placeholder: "10 years" })}
             {text(`${base}.price`, `${t("price")} (${common("optional")})`, { inputMode: "decimal" })}
           </div>
-          <Field id={`items-${index}-description`} label={blocks("warrantyText")}>
-            <Textarea id={`items-${index}-description`} {...register(`${base}.description`)} />
-          </Field>
+          {description(blocks("warrantyText"))}
         </>
       )}
       {bought && (
@@ -190,11 +219,7 @@ export function ItemRow({ form, option, index, startOpen, full, listed, showTax,
         </div>
       )}
       {showTax && !byChildren && tax(`${base}.taxable`)}
-      {!warranty && (
-        <Field id={`items-${index}-description`} label={price("description")}>
-          <Textarea id={`items-${index}-description`} className="min-h-24" placeholder={t("descriptionHint")} {...register(`${base}.description`)} />
-        </Field>
-      )}
+      {!warranty && description(price("description"), t("descriptionHint"))}
       {!warranty && <details className="group" open={children.fields.length > 0 || undefined}>
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />

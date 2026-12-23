@@ -21,6 +21,8 @@ test("one document: four multi-zone systems, a second option, blocks shown and h
   await add("Материалы", "Line set", "10", "50");
   await expect(block(page, "Оборудование").getByRole("listitem").first()).toContainText("4 × $2,000.00");
   await expect(page.getByText("$15,300.00")).toBeVisible();
+  // nothing is wider than the phone, also with a long sum next to the buttons of a block
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
 
   // the warranty waits switched off, and its text can be kept for the next time
   await expect(block(page, "Гарантия")).toHaveCount(0);

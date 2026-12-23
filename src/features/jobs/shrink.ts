@@ -1,3 +1,4 @@
+import { MAX_PHOTO } from "@/schemas/assistant";
 import { MAX_FILE, MAX_PREVIEW, typeOf } from "@/schemas/file";
 
 async function draw(picture: ImageBitmap, side: number, quality: number) {
@@ -29,4 +30,25 @@ export async function prepare(file: File) {
   }
   if (!type || file.size > MAX_FILE || !file.size) return null;
   return { body: file as Blob, preview: null, type, name: file.name };
+}
+
+/** A photo for the assistant: a data address of a JPEG, large enough to read a label. null: this browser cannot read the file. */
+export async function photoToRead(file: File) {
+  const picture = await createImageBitmap(file).catch(() => null);
+  if (!picture) return null;
+  try {
+    for (const [side, quality] of [[1568, 0.8], [1568, 0.6], [1200, 0.5]]) {
+      const blob = await draw(picture, side, quality);
+      const url = blob && await new Promise<string>((done, fail) => {
+        const reader = new FileReader();
+        reader.onload = () => done(String(reader.result));
+        reader.onerror = fail;
+        reader.readAsDataURL(blob);
+      });
+      if (url && url.length <= MAX_PHOTO) return url;
+    }
+    return null;
+  } finally {
+    picture.close();
+  }
 }

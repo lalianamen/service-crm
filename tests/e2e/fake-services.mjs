@@ -33,7 +33,9 @@ function operator(text) {
 
 function claude(body) {
   const { model, messages, system, output_config } = JSON.parse(body);
-  const text = String(messages[0].content);
+  const content = messages[0].content;
+  const photos = Array.isArray(content) ? content.filter((x) => x.type === "image" && x.source.media_type === "image/jpeg").length : 0;
+  const text = Array.isArray(content) ? content.at(-1).text : content;
   if (text.includes("молчи")) return new Response("{}", { status: 529 });
   const answered = (answer) =>
     Response.json({
@@ -41,6 +43,18 @@ function claude(body) {
       content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 },
     });
   if (text.startsWith("<conversation>")) return answered(operator(text));
+  if (text.includes("<present_description>"))
+    return answered({ photos: [], description: "Replaced the fan motor.\nTested the start.", description_ru: "Заменили мотор вентилятора.\nПроверили запуск.", question: "" });
+  if (text.includes("<block>material</block>") && photos)
+    return answered({
+      photos: [{ photo: 1, what: "Пусковой конденсатор", label: "45/5 MFD 440 VAC", unclear: true }],
+      title: "Not for a block", summary: "Not for a block.", summary_ru: "", missing: [], question: "Какого он производителя?",
+      items: [
+        { kind: "material", name: "Dual run capacitor 45/5 MFD 440 VAC", name_ru: "Двойной конденсатор", description: "Part number: ZX900", term: "", quantity: 1, price_item: null, guess: true },
+        // another block: the site has to drop it
+        { kind: "service", name: "Replace capacitor", name_ru: "Замена конденсатора", description: "", term: "", quantity: 1, price_item: null, guess: false },
+      ],
+    });
   const number = (name) => Number(text.match(new RegExp(`(\\d+)\\. \\[\\w+\\] ${name}`))?.[1]) || null;
   // the test sees here whether anything private went out
   const leaked = /\$|180|Анна|323/.test(text + system) || output_config.format.type !== "json_schema";
@@ -48,12 +62,12 @@ function claude(body) {
     title: leaked ? "LEAKED" : "Condenser fan motor replacement",
     summary: "Replaced the condenser fan motor and tested the unit.", summary_ru: "Заменили мотор вентилятора конденсатора и проверили работу.",
     items: [
-      { kind: "service", name: "Replace fan motor", name_ru: "Замена мотора вентилятора", description: "", quantity: null, price_item: number("Replace fan motor") },
-      { kind: "material", name: "Condenser fan motor XR14", name_ru: "Мотор вентилятора", description: "", quantity: null, price_item: null },
+      { kind: "service", name: "Replace fan motor", name_ru: "Замена мотора вентилятора", description: "", quantity: null, price_item: number("Replace fan motor"), term: "", guess: false },
+      { kind: "material", name: "Condenser fan motor XR14", name_ru: "Мотор вентилятора", description: "", quantity: null, price_item: null, term: "", guess: false },
       // a wrong number: it points at an item of another kind
-      { kind: "material", name: "Wire nuts", name_ru: "Соединители", description: "", quantity: 4, price_item: number("Replace fan motor") },
+      { kind: "material", name: "Wire nuts", name_ru: "Соединители", description: "", quantity: 4, price_item: number("Replace fan motor"), term: "", guess: false },
     ],
-    missing: ["Модель мотора"],
+    missing: ["Модель мотора"], photos: [], question: "",
   };
   return answered(answer);
 }

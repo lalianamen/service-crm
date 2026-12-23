@@ -42,5 +42,4 @@ next-env.d.ts
 !.env.example
 /test-results/
 /playwright-report/
-/supabase/.temp/
-/supabase/.branches/
+.netlify

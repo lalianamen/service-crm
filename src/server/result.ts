@@ -1,0 +1,44 @@
+import { DbError } from "@/lib/db";
+
+const KNOWN = [
+  "not_found",
+  "forbidden",
+  "last_owner",
+  "already_member",
+  "invitation_invalid",
+  "too_many_companies",
+  "name_company_or_phone_required",
+] as const;
+export type ErrorCode =
+  | (typeof KNOWN)[number]
+  | "invalid"
+  | "unknown"
+  | "wrong_credentials"
+  | "weak_password"
+  | "wrong_password"
+  | "passwords_differ"
+  | "same_password"
+  | "temporary_password_expired"
+  | "wrong_code"
+  | "signup_closed"
+  | "email_taken"
+  | "google_failed"
+  | "google_no_account"
+  | "google_not_connected"
+  | "google_taken"
+  | "too_many_attempts"
+  | "link_expired";
+
+export type FormState = { error?: ErrorCode; ok?: true; notice?: "check_email" };
+
+/** Turns a database error into a code the interface can translate. */
+export function errorCode(error: unknown): ErrorCode {
+  if (!(error instanceof DbError)) {
+    console.error("error", error instanceof Error ? error.name : "unknown");
+    return "unknown";
+  }
+  const known = KNOWN.find((k) => error.message === k);
+  if (known) return known;
+  console.error("database error", error.code);
+  return "unknown";
+}

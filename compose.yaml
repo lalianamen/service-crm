@@ -1,0 +1,15 @@
+# Local services only. The passwords here protect nothing.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: crm
+    ports: ["127.0.0.1:54329:5432"]
+    healthcheck:
+      test: pg_isready -U postgres -d crm
+      interval: 1s
+      retries: 60
+  mail:
+    image: axllent/mailpit
+    ports: ["127.0.0.1:54330:8025", "127.0.0.1:54331:1025"]

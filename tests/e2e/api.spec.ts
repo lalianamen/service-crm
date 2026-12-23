@@ -62,6 +62,46 @@ test("a website sends a lead, it becomes a job; a revoked key is dead", async ({
   expect((await request.get("/api/v1/leads", { headers })).status()).toBe(401);
 });
 
+test("an assistant drafts an estimate: prices only from the price list, nothing is sent", async ({ page, request }) => {
+  await registerWithCompany(page, "Тест", "Черновики");
+  await addCustomer(page, { name: "Анна", phone: "3235550100" });
+  await page.goto("/price-book?kind=equipment");
+  await page.getByRole("link", { name: "Загрузить из файла" }).click();
+  const csv = "Название,Описание,Цена,Себестоимость\nWall head 6000 BTU,Indoor unit,900,512\n";
+  await page.getByLabel("Файл CSV или Excel (.xlsx)").setInputFiles({ name: "price.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: /^Загрузить 1/ }).click();
+  await expect(page.getByText("Добавлено: 1, обновлено: 0.")).toBeVisible();
+
+  const headers = { Authorization: `Bearer ${await makeKey(page, "Смотреть и добавлять")}`, "Idempotency-Key": randomUUID() };
+  const customer = (await (await request.get("/api/v1/customers", { headers })).json()).records[0].id;
+  const head = (await (await request.get("/api/v1/price-items?kind=equipment&q=wall", { headers })).json()).records[0];
+  expect(head).toMatchObject({ name: "Wall head 6000 BTU", description: "Indoor unit", price_cents: 90_000 });
+  const data = {
+    customer_id: customer, title: "Mini-Split Installation", street: "100 Test Blvd", city: "Los Angeles", state: "CA", zip: "90001",
+    options: [
+      { name: "Basic", items: [{ price_item_id: head.id, quantity: 3 }, { kind: "service", name: "Installation", description: "Mount the units.\nPressure test." }] },
+      { name: "Plus", items: [{ price_item_id: head.id, quantity: 4 }, { kind: "warranty", name: "Labor warranty" }] },
+    ],
+  };
+  const response = await request.post("/api/v1/estimates", { headers, data });
+  expect(response.status()).toBe(201);
+  const made = await response.json();
+  expect(made).toMatchObject({ number: 1, sent: false, options: [{ name: "Basic", total_cents: 270_000, without_price: ["Installation"] }, { name: "Plus", total_cents: 360_000, without_price: ["Labor warranty"] }] });
+  expect(JSON.stringify(made)).not.toMatch(/cost|supplier|profit/);
+  expect((await (await request.post("/api/v1/estimates", { headers, data })).json()).id).toBe(made.id);
+  const again = { ...headers, "Idempotency-Key": randomUUID() };
+  const priced = { ...data, options: [{ items: [{ name: "Installation", price_cents: 100 }] }] };
+  expect((await request.post("/api/v1/estimates", { headers: again, data: priced })).status()).toBe(400);
+  expect((await request.post("/api/v1/estimates", { headers: again, data: { ...data, options: [{ items: [{ price_item_id: randomUUID() }] }] } })).status()).toBe(422);
+  expect(await (await request.post("/api/v1/estimates", { headers: again, data: { ...data, company: "Nobody" } })).json()).toMatchObject({ details: { companies: ["Черновики"] } });
+  expect(await (await request.get("/api/v1/estimates", { headers })).json()).toMatchObject({ total: 1, records: [{ sent: false, outcome: "open", options: 2 }] });
+
+  await page.goto(`/estimates/${made.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Смета №1" })).toBeVisible();
+  await expect(page.getByText("Pressure test.").first()).toBeVisible();
+  await expect(page.getByText("Не отправлена").first()).toBeVisible();
+});
+
 test("an assistant with a reading key sees only the reading tools", async ({ page, request }) => {
   await registerWithCompany(page, "Тест", "Инструменты");
   await addCustomer(page, { name: "Анна", phone: "3235550100" });
@@ -79,6 +119,7 @@ test("an assistant with a reading key sees only the reading tools", async ({ pag
   const names = (await call("tools/list")).tools.map((x: { name: string }) => x.name);
   expect(names).toContain("find_customers");
   expect(names).not.toContain("create_lead");
+  expect(names).not.toContain("create_estimate");
   const found = await call("tools/call", { name: "find_customers", arguments: { q: "Анна" } });
   expect(JSON.parse(found.content[0].text)).toMatchObject({ total: 1, records: [{ display_name: "Анна" }] });
   expect((await request.post("/api/mcp", { data: {} })).status()).toBe(401);

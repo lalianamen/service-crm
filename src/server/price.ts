@@ -42,7 +42,7 @@ export async function listPriceItems(query: PriceListQuery) {
       .$if(query.filter === "no_price", (e) => e.where("i.price_cents", "is", null))
       .$if(query.filter === "favorite", (e) => e.where("i.favorite", "=", true))
       .$if(Boolean(query.category), (e) => e.where("i.category_id", "=", query.category!))
-      .select(["i.id", "i.name", "i.code", "i.unit", "i.price_cents", "i.favorite", "i.deleted_at", "c.cost_cents", "g.name as category"])
+      .select(["i.id", "i.name", "i.code", "i.description", "i.unit", "i.price_cents", "i.favorite", "i.deleted_at", "c.cost_cents", "g.name as category"])
       .select(offers)
       .select(sql<number>`count(*) over ()`.as("total"))
       .orderBy(sql`lower(i.name)`)
@@ -149,8 +149,8 @@ export async function suggestPriceItems(kind: ItemKind, text: string): Promise<P
   );
 }
 
-/** The whole price list for the assistant: the favourites and the recently used first, when it is a long one. */
-export async function priceItemsFor() {
+/** The whole price list for the assistant, the favourites and the recently used first when it is a long one, or only these items. */
+export async function priceItemsFor(ids?: string[]) {
   const { db, company } = await requireCompany(MANAGERS);
   return db((q) =>
     q
@@ -158,6 +158,7 @@ export async function priceItemsFor() {
       .leftJoin("price_item_costs as c", "c.price_item_id", "i.id")
       .where("i.company_id", "=", company.id)
       .where("i.deleted_at", "is", null)
+      .$if(ids !== undefined, (e) => e.where(sql<boolean>`i.id = any(${ids}::uuid[])`))
       .select(["i.id", "i.kind", "i.name", "i.description", "i.unit", "i.price_cents", "i.taxable", "c.cost_cents"])
       .select(offers)
       .orderBy("i.favorite", "desc")

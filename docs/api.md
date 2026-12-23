@@ -27,10 +27,11 @@ curl https://<the site>/api/v1/leads \
 | `POST /leads` | new request; a name, a phone or an email is required | `name`, `phone`, `email`, `address`, `note`, `source` |
 | `GET /jobs` | jobs | `q`, `page`, `from`, `to`, `tab` (`all`, `open`, `unscheduled`, `scheduled`, `active`, `completed`, `canceled`) |
 | `GET /jobs/{id}` | one with its line items | |
-| `POST /jobs` | new job | `customer_id`, `title`, `note`, `street`, `unit`, `city`, `state`, `zip`, `scheduled` (local, `2026-12-24T09:00`), `minutes`, `items` (`kind`: `service`, `equipment`, `material`; `name`, `description`, `quantity`, `price_cents`) |
+| `POST /jobs` | new job | `customer_id`, `title`, `note`, `street`, `unit`, `city`, `state`, `zip`, `scheduled` (local, `2026-12-24T09:00`), `minutes`, `items` (`kind`: `service`, `equipment`, `material`, `warranty`; `name`, `description`, `quantity`, `price_cents`) |
 | `POST /jobs/{id}/status` | next step | `status` (`on_my_way`, `in_progress`, `completed`) |
 | `GET /schedule` | visits, today when no days are given | `from`, `to` |
 | `GET /estimates` | estimates | `q`, `page`, `from`, `to`, `tab` (`all`, `open`, `won`, `lost`) |
+| `POST /estimates` | draft of an estimate, nothing is sent; prices come only from the price list, other items stay without a price. Answers with `id`, `number`, `url`, and the total and `without_price` of each option | `customer_id`, `title`, `company` (name of the issuing company), `message`, `note`, `street`, `unit`, `city`, `state`, `zip`, `options` (`name`, `items`: `price_item_id` or `kind` and `name`; `description`, `quantity`) |
 | `GET /invoices` | invoices with debts | `q`, `page`, `from`, `to`, `tab` (`all`, `open`, `overdue`, `closed`, `draft`, `void`) |
 | `GET /price-items` | selling prices | `kind`, `q`, `page` |
 

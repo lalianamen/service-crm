@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown } from "lucide-react";
@@ -78,6 +78,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   const [watchedItems, discount, discountType, taxRate] = useWatch({ control, name: ["items", "discount", "discount_type", "tax_rate"] });
   const totals = readTotals({ items: watchedItems, discount, discount_type: discountType, tax_rate: taxRate });
   const showTax = taxRate.trim() !== "" && taxRate.trim() !== "0";
+  // a choice made before the page's code is ready would be lost
+  const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
   const busy = formState.isSubmitting || leaving;
   const failed = formState.isSubmitted && !formState.isValid;
 
@@ -351,6 +353,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             id="template"
             className="w-full"
             value=""
+            disabled={!ready}
             onChange={(e) => {
               const chosen = templates.find((x) => x.id === e.target.value);
               if (chosen) items.append(structuredClone(chosen.items), { shouldFocus: false });

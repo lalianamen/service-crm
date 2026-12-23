@@ -18,11 +18,37 @@ function census(url) {
   return Response.json({ result: { addressMatches: found } });
 }
 
+// The assistant. It "hears" three things, and invents a model on purpose: the site has to notice.
+function claude(body) {
+  const { model, messages, system, output_config } = JSON.parse(body);
+  const text = String(messages[0].content);
+  if (text.includes("молчи")) return new Response("{}", { status: 529 });
+  const number = (name) => Number(text.match(new RegExp(`(\\d+)\\. \\[\\w+\\] ${name}`))?.[1]) || null;
+  // the test sees here whether anything private went out
+  const leaked = /\$|180|Анна|323/.test(text + system) || output_config.format.type !== "json_schema";
+  const answer = {
+    title: leaked ? "LEAKED" : "Condenser fan motor replacement",
+    summary: "Replaced the condenser fan motor and tested the unit.", summary_ru: "Заменили мотор вентилятора конденсатора и проверили работу.",
+    items: [
+      { kind: "service", name: "Replace fan motor", name_ru: "Замена мотора вентилятора", description: "", quantity: null, price_item: number("Replace fan motor") },
+      { kind: "material", name: "Condenser fan motor XR14", name_ru: "Мотор вентилятора", description: "", quantity: null, price_item: null },
+      // a wrong number: it points at an item of another kind
+      { kind: "material", name: "Wire nuts", name_ru: "Соединители", description: "", quantity: 4, price_item: number("Replace fan motor") },
+    ],
+    missing: ["Модель мотора"],
+  };
+  return Response.json({
+    id: "msg_test", type: "message", role: "assistant", model, stop_reason: "end_turn", stop_sequence: null,
+    content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 },
+  });
+}
+
 const real = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://api.geoapify.com/")) return addresses(url);
   if (url.startsWith("https://geocoding.geo.census.gov/")) return census(url);
+  if (url.startsWith("https://api.anthropic.com/")) return claude(String(init?.body ?? (await input.text())));
   if (url !== "https://oauth2.googleapis.com/token") return real(input, init);
   const body = new URLSearchParams(String(init?.body ?? (input instanceof Request ? await input.text() : "")));
   // the test code is the profile itself; the token is read without checking its signature, as it comes from Google directly

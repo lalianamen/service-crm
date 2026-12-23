@@ -83,8 +83,8 @@ export async function saveJob(input: {
         const own = await q.selectFrom("customer_assets").select("id").where("company_id", "=", company.id).where("customer_id", "=", customerId).where("id", "=", assetId).executeTakeFirst();
         assetId = own?.id ?? null;
       }
-      const more = { source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of };
-      const now = await q.selectFrom("jobs").select(["source", "job_type", "tags", "asset_id", "callback_of"]).where("id", "=", saved).executeTakeFirstOrThrow();
+      const more = { summary: job.summary, source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of };
+      const now = await q.selectFrom("jobs").select(["summary", "source", "job_type", "tags", "asset_id", "callback_of"]).where("id", "=", saved).executeTakeFirstOrThrow();
       if (JSON.stringify(more) !== JSON.stringify(now)) await q.updateTable("jobs").set(more).where("company_id", "=", company.id).where("id", "=", saved).execute();
       // a job entered after it was done comes with its invoice, and with the payment when it was paid on the spot
       if (!id && job.completed) {

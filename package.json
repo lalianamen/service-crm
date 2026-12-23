@@ -18,6 +18,7 @@
     "db:migrate": "node scripts/db.mjs migrate"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@base-ui/react": "^1.10.0",
     "@hookform/resolvers": "^7.0.26",
     "@netlify/blobs": "^11.1.15",

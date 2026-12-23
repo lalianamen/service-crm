@@ -149,6 +149,25 @@ export async function suggestPriceItems(kind: ItemKind, text: string): Promise<P
   );
 }
 
+/** The whole price list for the assistant: the favourites and the recently used first, when it is a long one. */
+export async function priceItemsFor() {
+  const { db, company } = await requireCompany(MANAGERS);
+  return db((q) =>
+    q
+      .selectFrom("price_items as i")
+      .leftJoin("price_item_costs as c", "c.price_item_id", "i.id")
+      .where("i.company_id", "=", company.id)
+      .where("i.deleted_at", "is", null)
+      .select(["i.id", "i.kind", "i.name", "i.description", "i.unit", "i.price_cents", "i.taxable", "c.cost_cents"])
+      .select(offers)
+      .orderBy("i.favorite", "desc")
+      .orderBy("i.last_used_at", (o) => o.desc().nullsLast())
+      .orderBy("i.id")
+      .limit(800)
+      .execute(),
+  );
+}
+
 /** These items in the price list now. Removed items are left out. */
 export async function currentPrices(ids: (string | null)[]): Promise<Listed> {
   const { db, company } = await requireCompany(MANAGERS);

@@ -235,6 +235,11 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
                 {job.asset.plate && <p className="text-sm text-muted-foreground">{t("assets.plate")}: {job.asset.plate}</p>}
               </Panel>
             )}
+            {job.summary && (
+              <Panel title={t("jobs.summary")}>
+                <p className="break-words whitespace-pre-line">{job.summary}</p>
+              </Panel>
+            )}
             {job.note && (
               <Panel title={t("jobs.note")}>
                 <p className="break-words whitespace-pre-line">{job.note}</p>

@@ -45,6 +45,7 @@ export default async function NewEstimatePage({ searchParams }: PageProps<"/esti
         listed={{ ...templatePrices, ...listed }}
         people={[]}
         addressSearch={env.geoapifyKey !== null}
+        assistant={env.anthropicKey !== null}
         templates={templates}
         words={words}
         draftKey={chosen || source ? null : estimateDraftKey(company.id, user.id)}

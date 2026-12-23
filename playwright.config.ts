@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
-// The same build with registration closed, the way the real site runs.
+// The same build with registration closed and without the assistant, the way the real site runs.
 const closedPort = 3101;
 export const SETUP_TOKEN = "test-setup-token";
 const env = (p: number) => ({
@@ -39,7 +39,7 @@ export default defineConfig({
     {
       command: `npm run build && npm run start -- --port ${port} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${port}/login`,
-      env: { ...env(port), SIGNUP: "open" },
+      env: { ...env(port), SIGNUP: "open", ANTHROPIC_API_KEY: "test-key" },
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },

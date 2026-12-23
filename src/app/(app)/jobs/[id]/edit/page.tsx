@@ -33,6 +33,7 @@ export default async function EditJobPage({ params }: PageProps<"/jobs/[id]/edit
         listed={{ ...templatePrices, ...listed }}
         people={people}
         addressSearch={env.geoapifyKey !== null}
+        assistant={env.anthropicKey !== null}
         draftKey={null}
         templates={templates}
         words={words}

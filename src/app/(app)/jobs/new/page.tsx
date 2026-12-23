@@ -47,6 +47,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/jobs/new"
         listed={{ ...templatePrices, ...listed }}
         people={people}
         addressSearch={env.geoapifyKey !== null}
+        assistant={env.anthropicKey !== null}
         templates={templates}
         words={words}
         callbackNumber={callback ? source?.number : undefined}

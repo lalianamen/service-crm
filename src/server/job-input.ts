@@ -51,6 +51,7 @@ export function jobToInput(job: Job, listed: Listed, timezone: string, use: "edi
     paid: "",
     estimate: null,
     note: edit ? job.note : "",
+    summary: edit ? job.summary : "",
     source: job.source,
     job_type: job.job_type,
     tags: job.tags.join(", "),

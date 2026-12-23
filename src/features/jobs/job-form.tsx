@@ -23,10 +23,12 @@ import { customerPlaces, saveJob, type AssetOption, type Place } from "@/server/
 import { saveEstimate } from "@/server/estimate-actions";
 import type { Listed, PriceSuggestion } from "@/server/price";
 import type { JobWords } from "@/server/jobs";
+import type { AssistantDraft } from "@/server/assistant-actions";
 import type { ErrorCode } from "@/server/result";
 import type { Template } from "@/server/templates";
 import type en from "../../../messages/en.json";
 import { ChosenCustomer, CustomerSearch } from "./customer-picker";
+import { AssistantPanel } from "./assistant-panel";
 import { ClashWarning, durationsWith } from "@/features/schedule/clash-warning";
 import { checkTime } from "@/server/schedule-actions";
 import type { Clash } from "@/server/schedule";
@@ -46,6 +48,8 @@ export type JobFormProps = {
   listed: Listed;
   people: { id: string; name: string }[];
   addressSearch: boolean;
+  /** The key of the assistant is set. */
+  assistant: boolean;
   templates: Template[];
   words: JobWords;
   /** Number of the job this visit returns to under warranty. */
@@ -61,7 +65,12 @@ const newItem = (kind: ItemKind, item: Partial<ItemInput> & { name: string }): I
   price_item_id: null, save_to_price: false, children: [], ...item,
 });
 
-export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, templates, words, callbackNumber, draftKey, estimate }: JobFormProps) {
+const listedItem = (kind: ItemKind, item: PriceSuggestion) => newItem(kind, {
+  name: item.name, description: item.description, unit: item.unit, price: centsToInput(item.price_cents),
+  cost: centsToInput(item.cost_cents), supplier: item.suppliers[0]?.supplier ?? "", taxable: item.taxable, price_item_id: item.id,
+});
+
+export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, assistant, templates, words, callbackNumber, draftKey, estimate }: JobFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [requestId, setRequestId] = useState(firstRequestId);
@@ -231,10 +240,21 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   };
   const addListed = (kind: ItemKind, item: PriceSuggestion) => {
     setPrices((all) => ({ ...all, [item.id]: item }));
-    add(newItem(kind, {
-      name: item.name, description: item.description, unit: item.unit, price: centsToInput(item.price_cents),
-      cost: centsToInput(item.cost_cents), supplier: item.suppliers[0]?.supplier ?? "", taxable: item.taxable, price_item_id: item.id,
-    }));
+    add(listedItem(kind, item));
+  };
+  /** The draft of the assistant goes into the form next to what is there already; saving is up to the person. */
+  const addDraft = (draft: AssistantDraft) => {
+    setPrices((all) => ({ ...all, ...Object.fromEntries(draft.items.flatMap(({ listed: x }) => (x ? [[x.id, x]] : []))) }));
+    items.append(
+      draft.items.map(({ kind, listed: x, name, description, quantity }) => ({
+        ...(x ? listedItem(kind, x) : newItem(kind, { name, description })),
+        quantity: String(quantity ?? 1),
+      })),
+      { shouldFocus: false },
+    );
+    if (!getValues("title")) setValue("title", draft.title, { shouldDirty: true });
+    const field = estimate ? "estimate.message" : "summary";
+    setValue(field, [getValues(field), draft.summary].filter(Boolean).join("\n"), { shouldDirty: true });
   };
   const sameplace = (p: Place) => p.street === place.street && p.unit === place.unit && p.zip === place.zip;
 
@@ -373,6 +393,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
         </Panel>
       )}
 
+      {assistant && ready && <AssistantPanel planned={Boolean(estimate)} onAdd={addDraft} />}
+
       {templates.length > 0 && (
         <Field id="template" label={t("templates.use")}>
           <NativeSelect
@@ -479,6 +501,9 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           </Field>
           {!estimate && (
             <>
+          <Field id="summary" label={t("jobs.summary")} hint={t("jobs.summaryHint")} className="col-span-2">
+            <Textarea id="summary" {...register("summary")} />
+          </Field>
           {input("job_type", t("jobs.type"), { list: "job-types", placeholder: t("jobs.typeHint") })}
           {input("source", t("customers.source"), { list: "job-sources" })}
           {input("tags", t("jobs.tags"), { className: "col-span-2", hint: [t("jobs.tagsHint"), words.tags.slice(0, 8).join(", ")].filter(Boolean).join(" ") })}

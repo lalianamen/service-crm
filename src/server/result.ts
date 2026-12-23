@@ -38,6 +38,8 @@ export type ErrorCode =
   | "too_many_files"
   | "upload_failed"
   | "unknown"
+  | "assistant_off"
+  | "assistant_failed"
   | "wrong_credentials"
   | "weak_password"
   | "wrong_password"

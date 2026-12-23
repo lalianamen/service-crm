@@ -86,7 +86,7 @@ async function snapshotOf(q: Db, companyId: string, invoice: { number: number; i
   const place = job.work_mode === "field" ? addressLine(job) : "";
   return {
     kind: "invoice", number: invoice.number, title: job.title, ...(await issuerOf(q, invoice.issuer_id)), customer, place,
-    date: invoice.invoice_date, due_date: invoice.due_date, valid_until: null, message: invoice.message,
+    date: invoice.invoice_date, due_date: invoice.due_date, valid_until: null, message: [job.summary, invoice.message].filter(Boolean).join("\n\n"),
     options: [optionOf(job.id, "", job.items, { type: job.discount_type, value: job.discount_value }, job.tax_rate)],
     payments: payments.map(({ kind, method, amount_cents, paid_on }) => ({ kind, method, amount_cents, paid_on })),
   };

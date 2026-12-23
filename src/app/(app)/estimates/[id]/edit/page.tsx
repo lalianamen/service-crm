@@ -37,6 +37,7 @@ export default async function EditEstimatePage({ params, searchParams }: PagePro
         listed={{ ...templatePrices, ...listed }}
         people={[]}
         addressSearch={env.geoapifyKey !== null}
+        assistant={env.anthropicKey !== null}
         draftKey={null}
         templates={templates}
         words={words}

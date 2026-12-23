@@ -526,7 +526,9 @@
     "mail_off": "Email is not connected yet",
     "mail_failed": "The email was not accepted. Check the address and try again",
     "bad_image": "A PNG, JPG or WebP picture is needed",
-    "import_in_use": "Something was added to these records later: an invoice, a payment, a file or another import. Undo what came later first"
+    "import_in_use": "Something was added to these records later: an invoice, a payment, a file or another import. Undo what came later first",
+    "assistant_off": "The assistant is not connected. Everything can be typed by hand",
+    "assistant_failed": "The assistant did not answer. Try again or type it by hand"
   },
   "mail": {
     "resetSubject": "New password for Service CRM",
@@ -795,7 +797,9 @@
     "lowest": "lowest",
     "newOffer": "This purchase price is not in the price list.",
     "saveOffer": "Save purchase price",
-    "willSaveOffer": "The purchase price will be saved"
+    "willSaveOffer": "The purchase price will be saved",
+    "summary": "What was done, for the customer",
+    "summaryHint": "In English. Goes on the invoice under the job title"
   },
   "files": {
     "title": "Photos and files",
@@ -1250,5 +1254,24 @@
     "due": "Due",
     "date": "Invoice date",
     "openInvoices": "Open invoices"
+  },
+  "assistant": {
+    "title": "Describe in words",
+    "label": "What was done or needs to be done",
+    "placeholder": "Replaced the condenser fan motor and the ignition module, checked startup",
+    "hint": "You can dictate: tap the microphone on the phone keyboard. Leave out the customer's name, phone and address, the text is processed by Claude.",
+    "make": "Make a draft",
+    "making": "Working…",
+    "draft": "Draft, please check",
+    "translation": "Translation",
+    "inPrice": "In the price list, {price}",
+    "noPrice": "Not in the price list, set the price yourself",
+    "notInPrice": "In the price list, no price set",
+    "noQuantity": "Quantity was not said, 1 will be used",
+    "doubts": "You did not say this, please check: {list}",
+    "missing": "Missing",
+    "use": "Add to the form",
+    "discard": "Discard",
+    "added": "The draft is in the form. Check the prices and save."
   }
 }

@@ -78,6 +78,8 @@ export const jobSchema = z
     /** How a finished job was paid at once; empty: not paid yet. */
     paid: z.enum(["", "cash", "check", "zelle", "card", "transfer", "other"]),
     note: text(10_000),
+    /** What was done, for the customer: printed on the invoice. */
+    summary: text(5000).default(""),
     source: text(100),
     job_type: text(100),
     /** Typed with commas between them. */

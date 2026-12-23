@@ -369,6 +369,7 @@ export interface Jobs {
   status: Generated<JobStatus>;
   street: Generated<string>;
   subtotal_cents: Generated<number>;
+  summary: Generated<string>;
   tags: Generated<string[]>;
   tax_cents: Generated<number>;
   tax_rate: Generated<number>;

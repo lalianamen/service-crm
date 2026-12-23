@@ -140,7 +140,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             </form>
           </div>
         )}
-        {manager && job.status !== "completed" && job.status !== "canceled" && <LicenseWarning total={totals.total} license={company.license_number} />}
+        {manager && job.status !== "completed" && job.status !== "canceled" && <LicenseWarning total={totals.total} issuer={company.id} />}
           <Panel
             title={t("jobs.items")}
             action={

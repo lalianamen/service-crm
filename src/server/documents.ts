@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { sql } from "kysely";
 import { z } from "zod";
 import { active, type Shows } from "@/domain/blocks";
-import { calculate, lineTotal, type Discount, type Line } from "@/domain/money";
+import { calculate, formatCents, lineTotal, type Discount, type Line } from "@/domain/money";
 import { asUser, type Db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { formatPhone } from "@/lib/phone";
@@ -25,12 +25,31 @@ export async function getIssuers() {
   return [company, ...added, ...others].map(({ id, name }) => ({ id, name }));
 }
 
+type Paper = { kind: string; name: string; paper_number: string; class: string; provider: string; amount_cents: number | null; expires_on: string | null };
+const numberOf = (x: Paper) => (x.class ? `${x.paper_number} (${x.class})` : x.paper_number);
+/** One line under the name of the company, in English like the whole document. */
+function paperLine(x: Paper) {
+  const name = x.name || { license: "License", insurance: "Insurance", bond: "Bond" }[x.kind] || "";
+  const number = x.paper_number || x.class ? numberOf(x).trim() : "";
+  return [
+    [name, number && (x.kind === "insurance" ? `policy #${number}` : x.paper_number ? `#${number}` : number)].filter(Boolean).join(" "), x.provider,
+    x.amount_cents !== null && `${x.kind === "insurance" ? "limit " : ""}${formatCents(x.amount_cents)}`,
+    x.expires_on && `valid until ${new Date(`${x.expires_on}T00:00Z`).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })}`,
+  ].filter(Boolean).join(", ");
+}
+
 export async function issuerOf(q: Db, id: string) {
   const c = await q.selectFrom("companies").selectAll().where("id", "=", id).executeTakeFirstOrThrow();
+  const shown = await q
+    .selectFrom("credentials").select(["kind", "name", "paper_number", "class", "provider", "amount_cents", "expires_on"])
+    .where("issuer_id", "=", id).where("deleted_at", "is", null).where("show_customer", "=", true)
+    .orderBy("created_at").orderBy("id").execute();
+  const license = shown.find((x) => x.kind === "license" && x.paper_number);
+  const papers = shown.filter((x) => x !== license).map(paperLine);
   return {
     issuer: {
       name: c.name, legal_name: c.legal_name ?? "", address: addressLine(c), phone: c.phone ? formatPhone(c.phone) : "", email: c.email ?? "",
-      website: c.website ?? "", license: c.license_number ?? "", logo_id: c.logo_id,
+      website: c.website ?? "", license: license ? numberOf(license) : "", logo_id: c.logo_id, ...(papers.length ? { papers } : {}),
     },
     terms: c.terms_text ?? "",
     thanks: c.thank_you_text ?? "",

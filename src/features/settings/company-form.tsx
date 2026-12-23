@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Field } from "@/components/field";
@@ -17,7 +18,7 @@ import { updateCompany } from "@/server/company-actions";
 
 type TextField =
   | "name" | "legal_name" | "street" | "unit" | "city" | "state" | "zip" | "phone" | "email" | "website"
-  | "license_number" | "default_tax_rate";
+  | "default_tax_rate";
 
 export function CompanyForm({ company }: { company: Selectable<Companies> }) {
   const t = useTranslations();
@@ -78,7 +79,10 @@ export function CompanyForm({ company }: { company: Selectable<Companies> }) {
       </Panel>
       <Panel title={t("settings.documents")}>
         <div className="grid gap-4 md:grid-cols-2">
-          {input("license_number", { hint: t("settings.licenseHint") })}
+          <p className="content-center md:col-span-2">
+            <Link href="/settings/licenses" className="underline underline-offset-4">{t("credentials.title")}</Link>
+            <span className="block text-sm text-muted-foreground">{t("settings.licenseHint")}</span>
+          </p>
           {own && input("default_tax_rate", { inputMode: "decimal", pattern: "\\d{1,3}([.,]\\d{1,3})?" })}
           {own && <Field id="warn_limit_cents" label={t("settings.warnLimit")} hint={t("settings.warnLimitHint")}>
             <Input id="warn_limit_cents" name="warn_limit_cents" inputMode="decimal" defaultValue={centsToInput(company.warn_limit_cents)} />

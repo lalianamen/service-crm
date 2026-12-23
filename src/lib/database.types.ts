@@ -114,6 +114,9 @@ export interface Companies {
   id: Generated<string>;
   industry: Generated<string>;
   legal_name: string | null;
+  /**
+   * No longer used, see credentials
+   */
   license_number: string | null;
   logo_id: string | null;
   name: string;
@@ -137,6 +140,36 @@ export interface CompanyLogos {
   created_at: Generated<string>;
   id: Generated<string>;
   png: Buffer;
+}
+
+export interface Credentials {
+  /**
+   * Limit of an insurance, sum of a bond
+   */
+  amount_cents: number | null;
+  /**
+   * Class of a license, type of an EPA 608 certificate
+   */
+  class: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  expires_on: string | null;
+  id: Generated<string>;
+  issuer_id: string | null;
+  kind: string;
+  member_id: string | null;
+  name: Generated<string>;
+  note: Generated<string>;
+  paper_number: Generated<string>;
+  /**
+   * The insurer, or the company that gave the bond
+   */
+  provider: Generated<string>;
+  request_id: Generated<string>;
+  show_customer: Generated<boolean>;
+  starts_on: string | null;
+  updated_at: Generated<string>;
 }
 
 export interface CustomerAssets {
@@ -613,6 +646,7 @@ export interface DB {
   calls: Calls;
   companies: Companies;
   company_logos: CompanyLogos;
+  credentials: Credentials;
   customer_assets: CustomerAssets;
   customer_contacts: CustomerContacts;
   customers: Customers;

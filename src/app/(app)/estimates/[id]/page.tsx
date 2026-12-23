@@ -86,7 +86,7 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
                 </div>
                 {!e.deleted_at && <IssuerSelect of="estimates" id={id} issuer={e.issuer_id} issuers={names} canAdd={company.role === "owner"} />}
               </section>
-          {e.outcome !== "lost" && <LicenseWarning total={Math.max(...e.options.map((o) => o.total_cents))} license={e.snapshot.issuer.license} />}
+          {e.outcome !== "lost" && <LicenseWarning total={Math.max(...e.options.map((o) => o.total_cents))} issuer={e.issuer_id} />}
           <Panel id="options" title={t("estimates.options")}>
             <ul className="divide-y">
               {e.options.map((o, n) => (

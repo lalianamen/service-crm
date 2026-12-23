@@ -32,7 +32,7 @@ export function dueOf(s: Snapshot) {
   return { paid, balance: Math.max((s.options[0]?.total ?? 0) - paid, 0) };
 }
 export const issuerLines = ({ issuer: i }: Snapshot) =>
-  [i.legal_name !== i.name && i.legal_name, i.address, [i.phone, i.email].filter(Boolean).join(", "), i.website, i.license && `License #${i.license}`].filter((x): x is string => Boolean(x));
+  [i.legal_name !== i.name && i.legal_name, i.address, [i.phone, i.email].filter(Boolean).join(", "), i.website, i.license && `License #${i.license}`, ...(i.papers ?? [])].filter((x): x is string => Boolean(x));
 export const factsOf = (s: Snapshot) =>
   [
     [s.kind === "invoice" ? "Invoice date" : "Date", day(s.date)],

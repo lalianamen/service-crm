@@ -25,6 +25,8 @@ const KNOWN = [
 export type ErrorCode =
   | (typeof KNOWN)[number]
   | "invalid"
+  | "credential_empty"
+  | "credential_dates"
   | "name_taken"
   | "bad_file"
   | "bad_image"

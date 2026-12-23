@@ -25,6 +25,7 @@ export default async function SettingsPage() {
           ["/settings/backup", "backup", "backupHint"],
         ] as const)
       : []),
+    ...(company.role === "technician" ? [] : [["/settings/licenses", "licenses", "licensesHint"] as const]),
     ["/settings/companies", "companies", "companiesHint"] as const,
     ["/settings/security", "security", user.twoFactor ? "securityOn" : "securityOff"] as const,
   ];

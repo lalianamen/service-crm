@@ -23,7 +23,6 @@ export const companySchema = z.object({
   phone: text(50),
   email: z.union([z.literal(""), z.email().max(320)]),
   website: text(300),
-  license_number: text(50),
   thank_you_text: text(2000),
   terms_text: text(10000),
   default_tax_rate: z

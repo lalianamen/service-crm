@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PageHeader, Panel } from "@/components/panel";
@@ -9,8 +10,9 @@ import { requireCompany } from "@/server/context";
 
 export default async function TeamPage() {
   const { db, company, user } = await requireCompany(["owner"]);
-  const { members, invitations } = await db(async (q) => ({
-    members: await q
+  const { rows, certificates, invitations } = await db(async (q) => ({
+    certificates: await q.selectFrom("credentials").select(["id", "member_id", "name", "class", "paper_number"]).where("company_id", "=", company.id).where("member_id", "is not", null).where("deleted_at", "is", null).orderBy("created_at").execute(),
+    rows: await q
       .selectFrom("memberships")
       .selectAll()
       .where("company_id", "=", company.id)
@@ -27,6 +29,7 @@ export default async function TeamPage() {
       .orderBy("created_at", "desc")
       .execute(),
   }));
+  const members = rows.map((m) => ({ ...m, certificates: certificates.filter((c) => c.member_id === m.id) }));
   const t = await getTranslations();
   const format = await getFormatter();
   return (
@@ -43,6 +46,12 @@ export default async function TeamPage() {
                   {m.user_id === user.id && <span className="text-muted-foreground"> ({t("team.you")})</span>}
                   <span className="block text-sm text-muted-foreground">{m.email}</span>
                 </div>
+                <p className="text-sm">
+                  {m.certificates.map((c) => <span key={c.id} className="block break-words">{[c.name, c.class, c.paper_number && `№${c.paper_number}`].filter(Boolean).join(", ")}</span>)}
+                  <Link href={m.certificates.length ? "/settings/licenses" : `/settings/licenses/new?kind=certificate&for=${m.id}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
+                    {t(m.certificates.length ? "credentials.certificates" : "credentials.add.certificate")}
+                  </Link>
+                </p>
                 <MemberRoleForm id={m.id} role={m.role} name={name} />
                 {m.user_id !== user.id && (
                   <div>

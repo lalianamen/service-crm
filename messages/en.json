@@ -151,7 +151,8 @@
     "sum": "Worth {sum}",
     "today": "Today",
     "todayEmpty": "No visits today.",
-    "leads": "New leads"
+    "leads": "New leads",
+    "expiring": "Check the dates"
   },
   "customers": {
     "title": "Customers",
@@ -301,8 +302,7 @@
     "email": "Email",
     "website": "Website",
     "documents": "For estimates and invoices",
-    "license_number": "License number",
-    "licenseHint": "If empty, documents do not mention it",
+    "licenseHint": "The license number for documents is entered there now",
     "default_tax_rate": "Default tax, %",
     "thank_you_text": "Thank-you text",
     "terms_text": "Terms",
@@ -330,7 +330,9 @@
     "noLogo": "No logo yet",
     "apart": "A company with its own base",
     "apartHint": "Rarely needed: it has its own customers, jobs, price list and people, and they are not shown here.",
-    "issuerPageHint": "These details stand in the documents you make in the name of this company."
+    "issuerPageHint": "These details stand in the documents you make in the name of this company.",
+    "licenses": "Licenses, insurance, bonds",
+    "licensesHint": "Numbers, dates, EPA 608 of employees"
   },
   "team": {
     "title": "Team",
@@ -421,7 +423,11 @@
     "lead_created": "New lead",
     "lead_updated": "Lead changed",
     "lead_deleted": "Lead deleted",
-    "lead_restored": "Lead restored"
+    "lead_restored": "Lead restored",
+    "credential_created": "Record added",
+    "credential_updated": "Record changed",
+    "credential_deleted": "Record deleted",
+    "credential_restored": "Record restored"
   },
   "fields": {
     "first_name": "First name",
@@ -494,7 +500,13 @@
     "warn_limit_cents": "License reminder limit",
     "blocks_off": "Blocks switched off",
     "block_show": "What the customer sees",
-    "issuer": "Company"
+    "issuer": "Company",
+    "class": "Class or type",
+    "provider": "Issued by",
+    "starts_on": "Start",
+    "expires_on": "Valid until",
+    "show_customer": "Show to customers",
+    "paper_number": "Number"
   },
   "errors": {
     "title": "Something went wrong",
@@ -554,7 +566,9 @@
     "assistant_failed": "The assistant did not answer. Try again or type it by hand",
     "bad_webhook": "An address that starts with https:// and at least one event are needed",
     "bad_line": "Check the numbers: 10 digits are needed, and a number cannot be forwarded to itself",
-    "number_taken": "This number is added already"
+    "number_taken": "This number is added already",
+    "credential_empty": "Enter at least a name or a number",
+    "credential_dates": "The end is before the start"
   },
   "mail": {
     "resetSubject": "New password for Service CRM",
@@ -1065,9 +1079,10 @@
     "done": "Sent"
   },
   "warnings": {
-    "license": "No license number is set, and the total is {sum} or more. In California, work without a contractor license is limited to projects under $1,000 including materials, with no permits and no workers. If there is a license, add its number in the company settings.",
+    "license": "No license number is set, and the total is {sum} or more. In California, work without a contractor license is limited to projects under $1,000 including materials, with no permits and no workers.",
     "deposit": "The deposit is larger than {sum}. In California a home improvement down payment cannot exceed 10% of the price or $1,000, whichever is less.",
-    "source": "The rule at CSLB"
+    "source": "The rule at CSLB",
+    "addLicense": "Enter the number"
   },
   "import": {
     "title": "Import",
@@ -1352,9 +1367,9 @@
     "revokeTitle": "Turn off the key “{name}”?",
     "revokeHint": "The program with this key loses access at once.",
     "assistant": "AI assistants",
-    "assistantHint": "Claude and other programs that speak MCP can look up customers, jobs and invoices and add leads. Give the program this address, and the key in the header Authorization: Bearer.",
+    "assistantHint": "Claude and other programs that support MCP can look up customers, jobs and invoices, and create leads and draft estimates. They send nothing to customers. Give the program this address, and the key in the Authorization: Bearer header.",
     "assistantUrl": "Address for the assistant",
-    "assistantLimits": "The program must be able to send a key in a header. The regular Claude app has this only for some accounts so far, Claude Code works.",
+    "assistantLimits": "The program will see names, phones and addresses of customers. Connect only your own account. In Claude, add a custom connector with this address and choose API key as the sign-in method.",
     "hooks": "Notices to other programs",
     "hooksHint": "The CRM tells the program that something happened. Only the kind of event and the id of the record are sent, no names or sums. The program asks for the details with its key.",
     "hookUrl": "Address of the program",
@@ -1491,5 +1506,49 @@
     "invoice": "Invoice",
     "pay": "Payment",
     "paid": "Paid"
+  },
+  "credentials": {
+    "title": "Licenses, insurance, bonds",
+    "hint": "Fill in only what you have. A reminder appears on the home page 60 days before something ends.",
+    "kinds": {
+      "license": "License",
+      "insurance": "Insurance",
+      "bond": "Bond",
+      "other": "Other",
+      "certificate": "Certificate"
+    },
+    "add": {
+      "license": "Add a license",
+      "insurance": "Add insurance",
+      "bond": "Add a bond",
+      "other": "Add something else",
+      "certificate": "Add a certificate"
+    },
+    "certificates": "All certificates",
+    "name": "Name",
+    "nameHint": "In English if customers see it",
+    "number": "Number",
+    "class": "Class",
+    "type": "Type",
+    "insurer": "Insurer",
+    "issuedBy": "Issued by",
+    "limit": "Limit, $",
+    "sum": "Amount, $",
+    "starts": "Starts",
+    "issued": "Issued on",
+    "expires": "Valid until",
+    "expiresHint": "We remind you 60 days before",
+    "epaHint": "EPA 608 does not expire, leave it empty",
+    "note": "Note",
+    "noteHint": "Customers do not see it",
+    "show": "Show to customers",
+    "showHint": "A line in estimates and invoices, under the company name",
+    "shown": "Customers see it",
+    "save": "Save",
+    "until": "until {date}",
+    "ended": "ended {date}",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteHint": "It leaves the list and new documents. Documents already sent do not change.",
+    "cancel": "Cancel"
   }
 }

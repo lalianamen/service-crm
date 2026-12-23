@@ -26,7 +26,7 @@ export async function walkBack(page: Page) {
     "/settings/company": "/settings", [`/customers/${crypto.randomUUID()}`]: "/customers",
   };
   for (const name of ["categories", "change", "import", "suppliers", "templates"]) expected[`/price-book/${name}`] = "/price-book";
-  for (const name of ["api", "backup", "companies", "import", "phone", "security", "team"]) expected[`/settings/${name}`] = "/settings";
+  for (const name of ["api", "backup", "companies", "import", "licenses", "phone", "security", "team"]) expected[`/settings/${name}`] = "/settings";
 
   const back = page.getByRole("banner").getByRole("link", { name: "Назад", exact: true });
   let place: string | undefined;

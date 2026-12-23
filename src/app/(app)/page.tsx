@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { EmptyState, PageHeader, Panel } from "@/components/panel";
 import { buttonClass } from "@/components/ui/button";
 import { JobList } from "@/features/jobs/job-list";
@@ -8,6 +8,7 @@ import { Agenda } from "@/features/schedule/agenda";
 import { HistoryList } from "@/features/customers/history-list";
 import { customerListSchema } from "@/schemas/customer";
 import { requireCompany } from "@/server/context";
+import { getExpiring } from "@/server/credentials";
 import { getHistory, listCustomers } from "@/server/customers";
 import { findEstimates } from "@/server/estimates";
 import { findInvoices, getMoneyStats, todayIn } from "@/server/invoices";
@@ -34,8 +35,9 @@ export default async function HomePage() {
     );
   }
 
+  const format = await getFormatter();
   const today = todayIn(company.timezone);
-  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events, visits, leads] = await Promise.all([
+  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events, visits, leads, expiring] = await Promise.all([
     getSignInMethods(),
     listCustomers(customerListSchema.parse({})),
     listCustomers(customerListSchema.parse({ filter: "needs_details" })),
@@ -48,6 +50,7 @@ export default async function HomePage() {
     getHistory(undefined, 30),
     getVisits(today, today),
     listLeads({ tab: "open" }),
+    getExpiring(),
   ]);
   const card = "grid content-start gap-1 rounded-xl border bg-card p-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
@@ -65,6 +68,16 @@ export default async function HomePage() {
             <span className="text-3xl font-semibold tabular-nums">{leads.total}</span>
             <span>{t("home.leads")}</span>
             <span className="line-clamp-1 text-sm text-muted-foreground">{leads.rows[0].name || leads.rows[0].phone || leads.rows[0].email}{leads.rows[0].note && `: ${leads.rows[0].note}`}</span>
+          </Link>
+        )}
+        {expiring.length > 0 && (
+          <Link href="/settings/licenses" className={card}>
+            <span className="font-semibold">{t("home.expiring")}</span>
+            {expiring.map((c) => (
+              <span key={c.id} className={`text-sm break-words ${c.ended ? "text-destructive" : "text-muted-foreground"}`}>
+                {c.name || t(`credentials.kinds.${c.kind}`)}, {c.owner}: {t(c.ended ? "credentials.ended" : "credentials.until", { date: format.dateTime(new Date(`${c.expires_on}T00:00Z`), { dateStyle: "medium", timeZone: "UTC" }) })}
+              </span>
+            ))}
           </Link>
         )}
         {all.total === 0 ? (

@@ -30,7 +30,7 @@ const companiesOf = (userId: string) =>
     db
       .selectFrom("memberships as m")
       .innerJoin("companies as c", "c.id", "m.company_id")
-      .select(["m.role", "c.id", "c.name", "c.industry", "c.work_mode", "c.timezone", "c.license_number", "c.warn_limit_cents"])
+      .select(["m.role", "c.id", "c.name", "c.industry", "c.work_mode", "c.timezone", "c.warn_limit_cents"])
       .select(sql<boolean>`has_webhooks(c.id)`.as("has_webhooks"))
       .where("m.user_id", "=", userId)
       .where("m.deleted_at", "is", null)

@@ -70,6 +70,7 @@ export async function getCustomer(id: string) {
       .where("company_id", "=", company.id)
       .where("customer_id", "=", id)
       .where("deleted_at", "is", null)
+      .orderBy("is_office", "desc")
       .orderBy("created_at")
       .execute();
     const billsTo = customer.bills_to_customer_id

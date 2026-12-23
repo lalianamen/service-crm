@@ -31,7 +31,7 @@ export default async function EditCustomerPage({ params }: PageProps<"/customers
           email_consent: customer.email_consent,
           bills_to_customer_id: customer.bills_to_customer_id,
           contacts: customer.customer_contacts.map(({ id, type, label, value, is_primary }) => ({ id, type, label, value, is_primary })),
-          addresses: customer.addresses.map(({ id, street, unit, city, state, zip, note }) => ({ id, street, unit, city, state, zip, note })),
+          addresses: customer.addresses.map(({ id, street, unit, city, state, zip, note, is_office }) => ({ id, street, unit, city, state, zip, note, is_office })),
         }}
       />
     </>

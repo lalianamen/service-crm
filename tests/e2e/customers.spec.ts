@@ -79,3 +79,31 @@ test("interface switches to English and back", async ({ page }) => {
   await page.getByRole("button", { name: "Русский" }).click();
   await expect(page.getByRole("heading", { name: "Настройки" })).toBeVisible();
 });
+
+test("a business keeps its office address, a homeowner's address is not an office", async ({ page }) => {
+  await registerWithCompany(page, "Офис", "Для компаний");
+  await page.goto("/customers/new");
+  const office = page.getByRole("checkbox", { name: "Это офис, для счетов" });
+  await expect(office).not.toBeChecked();
+  await page.getByText("Компания", { exact: true }).first().click();
+  await expect(office).toBeChecked();
+  await expect(page.getByText("Впишите только адрес офиса")).toBeVisible();
+  await page.getByRole("textbox", { name: "Компания" }).fill("Управдом LLC");
+  await page.getByLabel("Улица и дом").fill("500 Office Blvd");
+
+  await page.getByRole("button", { name: "Добавить адрес" }).click();
+  await page.getByLabel("Улица и дом").nth(1).fill("7 Second St");
+  await expect(office.nth(1)).not.toBeChecked();
+  await office.nth(1).check();
+  await expect(office.nth(0)).not.toBeChecked();
+  await office.nth(0).check();
+  await expect(office.nth(1)).not.toBeChecked();
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+
+  const card = page.getByRole("listitem").filter({ hasText: "500 Office Blvd" }).first();
+  await expect(card).toContainText("Офис, для счетов");
+  await expect(page.getByRole("listitem").filter({ hasText: "7 Second St" }).first()).not.toContainText("Офис, для счетов");
+  await page.getByRole("link", { name: "Изменить" }).first().click();
+  await expect(page.getByRole("radio", { name: "Компания" })).toBeChecked();
+  await expect(office.nth(0)).toBeChecked();
+});

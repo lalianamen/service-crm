@@ -60,6 +60,29 @@ describe("saving", () => {
     expect(update.actor_name).toBe("Olga Test");
   });
 
+  it("a customer has one office, and the mark moves to another address", async () => {
+    const { data: id } = await saveCustomer(owner, company, {
+      company_name: "Landlord LLC", type: "business",
+      addresses: [{ street: "1 Office Plaza", is_office: true }, { street: "2 Job St" }],
+    });
+    const saved = async () =>
+      (await rows<{ id: string; street: string; is_office: boolean }>(
+        owner, sql`select id, street, is_office from addresses where customer_id = ${id} and deleted_at is null order by street`,
+      )).data!;
+    const [one, two] = await saved();
+    expect([one.is_office, two.is_office]).toEqual([true, false]);
+    // the new office comes first in the list, while the old one still has the mark
+    const moved = await saveCustomer(owner, company, {
+      company_name: "Landlord LLC", type: "business", addresses: [{ ...two, is_office: true }, { ...one, is_office: false }],
+    }, id);
+    expect(moved.error).toBeNull();
+    expect((await saved()).map((x) => x.is_office)).toEqual([false, true]);
+    const second = await saveCustomer(owner, company, {
+      company_name: "Two offices", addresses: [{ street: "1 A St", is_office: true }, { street: "2 B St", is_office: true }],
+    });
+    expect(second.error?.code).toBe("23505");
+  });
+
   it("saving without changes adds nothing to the history", async () => {
     const { data: id } = await saveCustomer(owner, company, { first_name: "Same", display_name: "Same" });
     await saveCustomer(owner, company, { first_name: "Same", display_name: "Same" }, id);

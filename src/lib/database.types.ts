@@ -51,6 +51,10 @@ export interface Addresses {
   customer_id: string;
   deleted_at: string | null;
   id: Generated<string>;
+  /**
+   * Goes on invoices. Never suggested as the place of a job.
+   */
+  is_office: Generated<boolean>;
   lat: number | null;
   lng: number | null;
   match_key: Generated<string>;

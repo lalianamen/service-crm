@@ -170,7 +170,8 @@
     "addresses": "Addresses",
     "details": "Details",
     "history": "History",
-    "billsTo": "Bills go to"
+    "billsTo": "Bills go to",
+    "office": "Office, for invoices"
   },
   "customerForm": {
     "who": "Who",
@@ -214,7 +215,9 @@
     "dup_phone": "same phone: {value}",
     "dup_email": "same email: {value}",
     "dup_address": "same address: {value}",
-    "fixErrors": "Check the marked fields."
+    "fixErrors": "Check the marked fields.",
+    "is_office": "This is the office, for invoices",
+    "officeHint": "Enter only the office address, it goes on invoices. Leave out job addresses: you will give one in each job."
   },
   "fieldErrors": {
     "name_company_or_phone_required": "Enter a name, a company or a phone",
@@ -339,7 +342,8 @@
     "thank_you_text": "Thank-you text",
     "terms_text": "Terms",
     "default_tax_rate": "Tax, %",
-    "role": "Role"
+    "role": "Role",
+    "is_office": "Office, for invoices"
   },
   "errors": {
     "title": "Something went wrong",

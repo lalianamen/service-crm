@@ -23,7 +23,7 @@ describe("customerSchema", () => {
       ...base,
       first_name: "Anna",
       contacts: [contact("phone", ""), contact("phone", "3235550100"), contact("phone", "3235550101", true), contact("email", "a@example.com")],
-      addresses: [{ id: null, street: " ", unit: "", city: "", state: "CA", zip: "", note: "" }],
+      addresses: [{ id: null, street: " ", unit: "", city: "", state: "CA", zip: "", note: "", is_office: false }],
     });
     expect(result.contacts.map((c) => [c.value, c.is_primary])).toEqual([
       ["3235550100", false],
@@ -40,7 +40,7 @@ describe("customerSchema", () => {
         first_name: "Anna",
         payment_terms_days: "400",
         contacts: [contact("phone", "123"), contact("email", "nope")],
-        addresses: [{ id: null, street: "", unit: "", city: "Glendale", state: "CA", zip: "", note: "" }],
+        addresses: [{ id: null, street: "", unit: "", city: "Glendale", state: "CA", zip: "", note: "", is_office: false }],
       })?.sort(),
     ).toEqual(["bad_days", "bad_email", "bad_phone", "street_required"]);
   });

@@ -118,6 +118,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
                     return (
                       <li key={a.id} className="flex items-center justify-between gap-3">
                         <span className="min-w-0 break-words">
+                          {a.is_office && <span className="block text-sm font-semibold">{t("customers.office")}</span>}
                           {[a.street, a.unit].filter(Boolean).join(", ")}
                           {cityLine && <span className="block">{cityLine}</span>}
                           {a.note && <span className="block text-sm text-muted-foreground">{a.note}</span>}

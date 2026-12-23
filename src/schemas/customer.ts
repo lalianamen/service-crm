@@ -27,6 +27,7 @@ export const addressSchema = z
     state: text(50),
     zip: text(20),
     note: text(1000),
+    is_office: z.boolean(),
   })
   .superRefine((address, ctx) => {
     if (!address.street && (address.unit || address.city || address.zip || address.note))
@@ -66,11 +67,14 @@ export const customerSchema = z
       const primary = same.find((c) => c.is_primary) ?? same[0];
       for (const contact of same) contact.is_primary = contact === primary;
     }
+    const addresses = customer.addresses.filter((a) => a.street);
+    const office = addresses.find((a) => a.is_office);
+    for (const address of addresses) address.is_office = address === office;
     return {
       ...customer,
       payment_terms_days: customer.payment_terms_days === "" ? null : Number(customer.payment_terms_days),
       contacts,
-      addresses: customer.addresses.filter((a) => a.street),
+      addresses,
     };
   });
 

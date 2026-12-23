@@ -6,13 +6,12 @@ import { useState, type ComponentProps } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown, Plus, X } from "lucide-react";
-import { useFieldArray, useForm, type FieldPath } from "react-hook-form";
+import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { Field } from "@/components/field";
 import { FormMessage } from "@/components/form-message";
 import { Panel } from "@/components/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { customerSchema, type CustomerData, type CustomerInput } from "@/schemas/customer";
 import { saveCustomer, type Duplicate } from "@/server/customer-actions";
 import type { ErrorCode } from "@/server/result";
@@ -20,7 +19,7 @@ import type en from "../../../messages/en.json";
 import { PayerField } from "./payer-field";
 
 const emptyContact = (type: "phone" | "email") => ({ id: null, type, label: "", value: "", is_primary: false });
-const emptyAddress = { id: null, street: "", unit: "", city: "", state: "CA", zip: "", note: "" };
+const emptyAddress = { id: null, street: "", unit: "", city: "", state: "CA", zip: "", note: "", is_office: false };
 
 export const emptyCustomer: CustomerInput = {
   first_name: "",
@@ -57,6 +56,7 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
   const { register, control, setValue, getValues, formState } = form;
   const contacts = useFieldArray({ control, name: "contacts", keyName: "key" });
   const addresses = useFieldArray({ control, name: "addresses", keyName: "key" });
+  const business = useWatch({ control, name: "type" }) === "business";
   const busy = formState.isSubmitting || leaving;
 
   const save = (ignoreDuplicates: boolean) =>
@@ -112,6 +112,15 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
       if (c.type === all[index].type) setValue(`contacts.${i}.is_primary`, i === index, { shouldDirty: true });
     });
   };
+  const setOffice = (index: number) =>
+    getValues("addresses").forEach((a, i) => {
+      if (i !== index && a.is_office) setValue(`addresses.${i}.is_office`, false, { shouldDirty: true });
+    });
+  /** The first address of a business is its office, unless something is typed there already. */
+  const typeChanged = () => {
+    const all = getValues("addresses");
+    if (all.length === 1 && !all[0].street) setValue("addresses.0.is_office", getValues("type") === "business");
+  };
   const countOf = (type: string) => contacts.fields.filter((c) => c.type === type).length;
   const failed = formState.isSubmitted && !formState.isValid;
 
@@ -119,6 +128,18 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
     <form onSubmit={save(false)} noValidate className="grid gap-4">
       <Panel title={t("customerForm.who")}>
         <p className="mb-3 text-sm text-muted-foreground">{t("customerForm.minimum")}</p>
+        <fieldset className="mb-4 grid grid-cols-2 gap-1 rounded-lg border p-1">
+          <legend className="sr-only">{t("customers.type")}</legend>
+          {(["homeowner", "business"] as const).map((type) => (
+            <label
+              key={type}
+              className="grid min-h-11 cursor-pointer place-items-center rounded-md px-2 text-center has-checked:bg-secondary has-checked:font-semibold has-checked:text-secondary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            >
+              <input type="radio" value={type} className="sr-only" {...register("type", { onChange: typeChanged })} />
+              {t(`customers.${type}`)}
+            </label>
+          ))}
+        </fieldset>
         <div className="grid grid-cols-2 gap-4">
           {input("first_name", t("customerForm.first_name"))}
           {input("last_name", t("customerForm.last_name"))}
@@ -170,6 +191,7 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
       </Panel>
 
       <Panel title={t("customerForm.addresses")}>
+        {business && <p className="mb-3 text-sm text-muted-foreground">{t("customerForm.officeHint")}</p>}
         <ul className="grid gap-6">
           {addresses.fields.map((address, i) => (
             <li key={address.key} className="grid grid-cols-6 gap-3">
@@ -179,7 +201,11 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
               {input(`addresses.${i}.state`, t("customerForm.state"), { className: "col-span-2 sm:col-span-1" })}
               {input(`addresses.${i}.zip`, t("customerForm.zip"), { className: "col-span-4 sm:col-span-2", inputMode: "numeric" })}
               {input(`addresses.${i}.note`, t("customerForm.note"), { className: "col-span-6", placeholder: t("customerForm.noteHint") })}
-              <div className="col-span-6">
+              <div className="col-span-6 flex flex-wrap items-center justify-between gap-x-4">
+                <label className="flex min-h-11 items-center gap-3">
+                  <input type="checkbox" className="size-5 accent-primary" {...register(`addresses.${i}.is_office`, { onChange: () => setOffice(i) })} />
+                  {t("customerForm.is_office")}
+                </label>
                 <Button type="button" variant="ghost" size="sm" onClick={() => addresses.remove(i)} aria-label={`${t("customerForm.remove")}: ${t("customers.address")} ${i + 1}`}>
                   <X aria-hidden />
                   {t("customerForm.remove")}
@@ -200,12 +226,6 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
           <ChevronDown className="ml-auto size-5 text-muted-foreground group-open:rotate-180" aria-hidden />
         </summary>
         <div className="grid gap-4 p-4 pt-2 md:grid-cols-2 md:p-5 md:pt-2">
-          <Field id="type" label={t("customers.type")}>
-            <NativeSelect id="type" className="w-full" {...register("type")}>
-              <NativeSelectOption value="homeowner">{t("customers.homeowner")}</NativeSelectOption>
-              <NativeSelectOption value="business">{t("customers.business")}</NativeSelectOption>
-            </NativeSelect>
-          </Field>
           {input("display_name", t("customerForm.display_name"), { hint: t("customerForm.displayHint") })}
           {input("source", t("customerForm.source"), { list: "sources", placeholder: t("customerForm.sourceHint") })}
           <datalist id="sources">

@@ -28,7 +28,7 @@ export const getMyCompanies = cache(async () => {
     db
       .selectFrom("memberships as m")
       .innerJoin("companies as c", "c.id", "m.company_id")
-      .select(["m.role", "c.id", "c.name", "c.industry", "c.work_mode", "c.timezone"])
+      .select(["m.role", "c.id", "c.name", "c.industry", "c.work_mode", "c.timezone", "c.license_number", "c.warn_limit_cents"])
       .where("m.user_id", "=", user.id)
       .where("m.deleted_at", "is", null)
       .orderBy("m.created_at")

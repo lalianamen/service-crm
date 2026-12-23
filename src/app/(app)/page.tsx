@@ -8,6 +8,8 @@ import { HistoryList } from "@/features/customers/history-list";
 import { customerListSchema } from "@/schemas/customer";
 import { requireCompany } from "@/server/context";
 import { getHistory, listCustomers } from "@/server/customers";
+import { findEstimates } from "@/server/estimates";
+import { findInvoices, getMoneyStats } from "@/server/invoices";
 import { getJobStats, listJobs, listMyJobs } from "@/server/jobs";
 import { getSignInMethods } from "@/server/sign-in-methods";
 
@@ -29,11 +31,15 @@ export default async function HomePage() {
     );
   }
 
-  const [methods, all, needsDetails, stats, jobs, events] = await Promise.all([
+  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events] = await Promise.all([
     getSignInMethods(),
     listCustomers(customerListSchema.parse({})),
     listCustomers(customerListSchema.parse({ filter: "needs_details" })),
     getJobStats(),
+    getMoneyStats(),
+    findInvoices({ tab: "open" }, 1),
+    findInvoices({ tab: "overdue" }, 1),
+    findEstimates({ tab: "open" }, 1),
     listJobs({}),
     getHistory(undefined, 30),
   ]);
@@ -64,6 +70,39 @@ export default async function HomePage() {
                     <span className="text-3xl font-semibold tabular-nums">{count}</span>
                     <span>{t(`home.${key}`)}</span>
                     {key === "done" && <span className="text-sm text-muted-foreground tabular-nums">{t("home.doneSum", { sum: formatCents(stats.done_cents) })}</span>}
+                  </Link>
+                ))}
+              </div>
+            </section>
+            <section aria-label={t("nav.invoices")} className="grid gap-3">
+              <h2 className="text-lg font-semibold">{t("nav.invoices")}</h2>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                <Link href="/invoices?tab=open" className={card}>
+                  <span className="text-2xl font-semibold tabular-nums">{formatCents(invoices.balance)}</span>
+                  <span>{t("home.owed")}</span>
+                  <span className="text-sm text-muted-foreground">{t("home.invoiceCount", { count: invoices.total })}</span>
+                  {overdue.total > 0 && <span className="text-sm text-destructive">{t("home.overdueCount", { count: overdue.total })}</span>}
+                </Link>
+                <Link href="/invoices?tab=closed" className={card}>
+                  <span className="text-2xl font-semibold tabular-nums">{formatCents(money.received)}</span>
+                  <span>{t("home.received")}</span>
+                </Link>
+                <Link href={`/jobs?tab=completed&from=${stats.first}`} className={`${card} col-span-2 md:col-span-1`}>
+                  <span className="text-2xl font-semibold tabular-nums">{formatCents(money.profit)}</span>
+                  <span>{t("home.profit")}</span>
+                  <span className="text-sm text-muted-foreground">{t("home.profitHint")}</span>
+                  {money.unknown > 0 && <span className="text-sm text-muted-foreground">{t("home.profitUnknown", { count: money.unknown })}</span>}
+                </Link>
+              </div>
+            </section>
+            <section aria-label={t("nav.estimates")} className="grid gap-3">
+              <h2 className="text-lg font-semibold">{t("nav.estimates")}</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {([["estimatesOpen", "open", estimates.total, estimates.sum], ["estimatesWon", "won", money.won.count, money.won.sum]] as const).map(([key, tab, count, sum]) => (
+                  <Link key={key} href={`/estimates?tab=${tab}`} className={card}>
+                    <span className="text-3xl font-semibold tabular-nums">{count}</span>
+                    <span>{t(`home.${key}`)}</span>
+                    <span className="text-sm text-muted-foreground tabular-nums">{t("home.sum", { sum: formatCents(sum) })}</span>
                   </Link>
                 ))}
               </div>

@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </>
       )}
       <AuthForm action={login} fields={["email", "password"]} submit="login" next={next} />
-      {env.smtpUrl && (
+      {env.mail && (
         <Link href="/forgot-password" className="text-primary underline underline-offset-4">
           {t("forgot")}
         </Link>

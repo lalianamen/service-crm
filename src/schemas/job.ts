@@ -73,6 +73,8 @@ export const jobSchema = z
     scheduled: localTime,
     /** Filled for a job that is done already. */
     completed: localTime,
+    /** How a finished job was paid at once; empty: not paid yet. */
+    paid: z.enum(["", "cash", "check", "zelle", "card", "transfer", "other"]),
     note: text(10_000),
     source: text(100),
     job_type: text(100),
@@ -87,6 +89,8 @@ export const jobSchema = z
     tax_rate: percent,
     assignees: z.array(z.uuid()).max(50),
     items: z.array(itemSchema).max(200),
+    /** Only in an estimate: the option being edited, and what the customer reads. */
+    estimate: z.object({ option_name: text(200), valid_until: z.iso.date("bad_date"), message: text(5000) }).nullable(),
   })
   .superRefine((job, ctx) => {
     if (!job.customer_id && !job.new_customer?.name && !job.new_customer?.phone)
@@ -148,10 +152,11 @@ export const jobListSchema = z.object({
   type: z.string().max(100).catch(""),
   tag: z.string().max(50).catch(""),
   callback: z.enum(["", "1"]).catch(""),
+  pay: z.enum(["", "not_invoiced", "debt", "overdue", "paid"]).catch(""),
   sort: z.enum(["", "date", "sum", "customer"]).catch(""),
 });
 /** The part of the address a saved set keeps. */
-export const jobFilterKeys = ["q", "tab", "from", "to", "person", "min", "max", "source", "type", "tag", "callback", "sort"] as const;
+export const jobFilterKeys = ["q", "tab", "from", "to", "person", "min", "max", "source", "type", "tag", "callback", "pay", "sort"] as const;
 export function jobQueryString(query: Partial<JobListQuery>) {
   const params = new URLSearchParams();
   for (const key of jobFilterKeys) if (query[key] && query[key] !== "all") params.set(key, query[key]);

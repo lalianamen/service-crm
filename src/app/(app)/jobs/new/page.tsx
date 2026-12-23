@@ -31,7 +31,7 @@ export default async function NewJobPage({ searchParams }: PageProps<"/jobs/new"
   const completed = done ? toLocalInput(new Date(), company.timezone) : "";
   const empty: JobInput = {
     customer_id: chosen?.id ?? null, new_customer: null, title: "", work_mode: company.work_mode,
-    place: { street: "", unit: "", city: "", state: "CA", zip: "", note: "" }, scheduled: "", completed,
+    place: { street: "", unit: "", city: "", state: "CA", zip: "", note: "" }, scheduled: "", completed, paid: "", estimate: null,
     note: "", source: "", job_type: "", tags: "", asset_id: null, new_asset: null, callback_of: null,
     discount_type: "amount", discount: "", tax_rate: String(taxRate), assignees: [], items: [],
   };

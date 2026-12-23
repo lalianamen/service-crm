@@ -47,6 +47,8 @@ export function jobToInput(job: Job, listed: Listed, timezone: string, use: "edi
     place: { street: job.street, unit: job.unit, city: job.city, state: job.state || "CA", zip: job.zip, note: job.address_note },
     scheduled: time(job.scheduled_start),
     completed: job.status === "completed" ? time(job.completed_at) : "",
+    paid: "",
+    estimate: null,
     note: edit ? job.note : "",
     source: job.source,
     job_type: job.job_type,

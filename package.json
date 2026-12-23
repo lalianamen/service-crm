@@ -14,12 +14,13 @@
     "files": "node scripts/local-files.mjs",
     "db:start": "docker compose up -d --wait && node scripts/db.mjs migrate",
     "db:reset": "node scripts/db.mjs reset",
-    "db:types": "kysely-codegen --url postgres://postgres:local@127.0.0.1:54329/crm --dialect postgres --default-schema public --include-pattern public.* --type-mapping {\\\"timestamptz\\\":\\\"string\\\",\\\"numeric\\\":\\\"number\\\",\\\"int8\\\":\\\"number\\\"} --out-file src/lib/database.types.ts",
+    "db:types": "kysely-codegen --url postgres://postgres:local@127.0.0.1:54329/crm --dialect postgres --default-schema public --include-pattern public.* --type-mapping {\\\"timestamptz\\\":\\\"string\\\",\\\"numeric\\\":\\\"number\\\",\\\"int8\\\":\\\"number\\\",\\\"date\\\":\\\"string\\\"} --out-file src/lib/database.types.ts",
     "db:migrate": "node scripts/db.mjs migrate"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
     "@hookform/resolvers": "^7.0.26",
+    "@react-pdf/renderer": "^4.9.2",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.31",
     "class-variance-authority": "^0.7.1",

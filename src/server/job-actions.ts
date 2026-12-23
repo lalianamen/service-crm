@@ -3,10 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { sql } from "kysely";
 import { z } from "zod";
-import { calculate, lineTotal } from "@/domain/money";
+import { calculate } from "@/domain/money";
 import { fromLocalInput } from "@/lib/time";
 import { jobListSchema, jobQueryString, jobSchema, pickedSchema, statusSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
+import { ensureInvoice } from "./invoices";
+import { customerOf, linesOf } from "./job-parts";
 import type { Duplicate } from "./customer-actions";
 import type { CustomerRow } from "./customers";
 import { errorCode, type ErrorCode, type FormState } from "./result";
@@ -32,14 +34,7 @@ export async function saveJob(input: {
   const { id, requestId, updatedAt, ignoreDuplicates } = meta.data;
   const job = parsed.data;
 
-  const items = job.items.map(({ price, cost, children, ...item }) => {
-    const lines = children.map(({ price: childPrice, ...child }) => ({ ...child, kind: item.kind, price_cents: childPrice ?? 0 }));
-    const line = { ...item, price_cents: price ?? 0, children: lines };
-    // The price of a line with priced sub-lines is their sum, so that the price list gets the real one.
-    return lines.some((c) => c.price_cents > 0)
-      ? { ...line, quantity: 1, price_cents: lineTotal(line), cost_cents: cost }
-      : { ...line, cost_cents: cost };
-  });
+  const items = linesOf(job);
   const totals = calculate(items, { type: job.discount_type, value: job.discount_value }, job.tax_rate);
   if (items.some((i) => i.price_cents > 1_000_000_000)) return { status: "error", error: "invalid" };
   const time = (local: string) => (local ? fromLocalInput(local, company.timezone) : null);
@@ -51,22 +46,9 @@ export async function saveJob(input: {
         const again = await q.selectFrom("jobs").select("id").where("company_id", "=", company.id).where("request_id", "=", requestId).executeTakeFirst();
         if (again) return { status: "saved", id: again.id };
       }
-      let customerId = job.customer_id;
-      if (!customerId && job.new_customer) {
-        const { name, phone, type } = job.new_customer;
-        const [first, ...rest] = name.split(/\s+/);
-        const customer = JSON.stringify({
-          type,
-          ...(type === "business" ? { company_name: name } : { first_name: first, last_name: rest.join(" ") }),
-          contacts: phone ? [{ type: "phone", value: phone, is_primary: true }] : [],
-        });
-        if (!ignoreDuplicates) {
-          const { rows } = await sql<Duplicate>`select * from find_customer_duplicates(${company.id}, null, ${customer})`.execute(q);
-          if (rows.length) return { status: "duplicates", duplicates: rows };
-        }
-        const { rows } = await sql<{ id: string }>`select save_customer(${company.id}, null, ${requestId}, ${customer}) as id`.execute(q);
-        customerId = rows[0].id;
-      }
+      const customer = await customerOf(q, company.id, requestId, job, ignoreDuplicates);
+      if (typeof customer !== "string") return { status: "duplicates", duplicates: customer };
+      const customerId = customer;
       const data = JSON.stringify({
         customer_id: customerId,
         updated_at: updatedAt,
@@ -92,16 +74,27 @@ export async function saveJob(input: {
       let assetId = job.asset_id;
       if (job.new_asset)
         assetId = (
-          await q.insertInto("customer_assets").values({ ...job.new_asset, company_id: company.id, customer_id: customerId! }).returning("id").executeTakeFirstOrThrow()
+          await q.insertInto("customer_assets").values({ ...job.new_asset, company_id: company.id, customer_id: customerId }).returning("id").executeTakeFirstOrThrow()
         ).id;
       else if (assetId) {
         // of this customer only: the form may still hold one of the customer chosen before
-        const own = await q.selectFrom("customer_assets").select("id").where("company_id", "=", company.id).where("customer_id", "=", customerId!).where("id", "=", assetId).executeTakeFirst();
+        const own = await q.selectFrom("customer_assets").select("id").where("company_id", "=", company.id).where("customer_id", "=", customerId).where("id", "=", assetId).executeTakeFirst();
         assetId = own?.id ?? null;
       }
       const more = { source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of };
       const now = await q.selectFrom("jobs").select(["source", "job_type", "tags", "asset_id", "callback_of"]).where("id", "=", saved).executeTakeFirstOrThrow();
       if (JSON.stringify(more) !== JSON.stringify(now)) await q.updateTable("jobs").set(more).where("company_id", "=", company.id).where("id", "=", saved).execute();
+      // a job entered after it was done comes with its invoice, and with the payment when it was paid on the spot
+      if (!id && job.completed) {
+        const day = job.completed.slice(0, 10);
+        const invoice = totals.total > 0 ? await ensureInvoice(q, company.id, saved, day) : null;
+        if (invoice && job.paid)
+          await q
+            .insertInto("payments")
+            .values({ company_id: company.id, job_id: saved, kind: "payment", method: job.paid, amount_cents: totals.total, paid_on: day, request_id: requestId })
+            .onConflict((c) => c.columns(["company_id", "request_id"]).doNothing())
+            .execute();
+      }
       return { status: "saved", id: saved };
     });
     if (result.status === "saved") revalidatePath("/", "layout");

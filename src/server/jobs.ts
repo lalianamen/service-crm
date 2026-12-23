@@ -5,6 +5,7 @@ import { z } from "zod";
 import { calculate, lineTotal, parseCents } from "@/domain/money";
 import type { JobStatus } from "@/lib/database.types";
 import { fromLocalInput, toLocalInput } from "@/lib/time";
+import type { PayStatus } from "@/schemas/document";
 import type { JobListQuery } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 
@@ -32,6 +33,8 @@ export type JobRow = {
   total: number;
   /** Of everything found, not only of this page. */
   sum_cents: number;
+  pay_status: PayStatus;
+  balance_cents: number;
 };
 
 type Filter = Partial<JobListQuery> & { customerId?: string; callbackOf?: string };
@@ -54,6 +57,7 @@ async function findJobs(query: Filter, limit: number, offset: number) {
     type: query.type || undefined,
     tag: query.tag || undefined,
     callback: query.callback === "1",
+    pay: query.pay,
     sort: query.sort,
   }, (_, value) => (value === "" ? undefined : value));
   const { rows } = await db((q) => sql<JobRow>`select * from list_jobs(${company.id}, ${filter}::jsonb, ${limit}, ${offset})`.execute(q));

@@ -7,6 +7,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { formatCents, lineTotal } from "@/domain/money";
+import { LicenseWarning } from "@/features/documents/license-warning";
+import { MoneyPanel } from "@/features/documents/money-panel";
 import { HistoryList } from "@/features/customers/history-list";
 import { JobFiles } from "@/features/jobs/job-files";
 import { JobSteps } from "@/features/jobs/job-steps";
@@ -20,6 +22,7 @@ import { MANAGERS, requireCompany } from "@/server/context";
 import { getHistory } from "@/server/customers";
 import { cancelJob, setJobDeleted } from "@/server/job-actions";
 import { getJobFiles } from "@/server/files";
+import { getJobMoney, todayIn } from "@/server/invoices";
 import { getJob, listJobs } from "@/server/jobs";
 import { saveTemplate } from "@/server/template-actions";
 
@@ -29,11 +32,12 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   const { id } = await params;
   const { company } = await requireCompany();
   const manager = MANAGERS.includes(company.role);
-  const [job, history, files, returns, t, format] = await Promise.all([
+  const [job, history, files, returns, money, t, format] = await Promise.all([
     getJob(id),
     manager ? getHistory({ type: "job", id }, HISTORY_LIMIT) : null,
     getJobFiles(id),
     manager ? listJobs({ callbackOf: id }) : null,
+    manager ? getJobMoney(id) : null,
     getTranslations(),
     getFormatter(),
   ]);
@@ -87,6 +91,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             </form>
           </div>
         )}
+        {manager && job.status !== "completed" && job.status !== "canceled" && <LicenseWarning total={totals.total} />}
         {!job.deleted_at && (
           <Panel title={t("jobs.steps")}>
             <JobSteps
@@ -178,6 +183,7 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             )}
           </Panel>
           <div className="grid gap-4">
+            {money && <MoneyPanel job={job.id} money={money} today={todayIn(company.timezone)} canChange={!job.deleted_at} showInvoice />}
             <Panel title={t("jobs.customer")}>
               {manager ? (
                 <Link href={`/customers/${job.customer_id}`} className="font-semibold break-words text-primary underline underline-offset-4">{job.customer.name}</Link>

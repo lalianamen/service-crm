@@ -84,7 +84,7 @@ function create() {
         // After the answer, so its timing does not tell whether the account exists.
         after(async () => {
           try {
-            await sendMail(user.email, t("resetSubject"), t("resetText", { link }));
+            await sendMail({ to: user.email, subject: t("resetSubject"), text: t("resetText", { link }) });
           } catch {
             console.error("mail error");
           }

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { centsToInput } from "@/domain/money";
 import type { Selectable } from "kysely";
 import type { Companies } from "@/lib/database.types";
 import { industries } from "@/presets";
@@ -75,6 +76,9 @@ export function CompanyForm({ company }: { company: Selectable<Companies> }) {
         <div className="grid gap-4 md:grid-cols-2">
           {input("license_number", { hint: t("settings.licenseHint") })}
           {input("default_tax_rate", { inputMode: "decimal", pattern: "\\d{1,3}([.,]\\d{1,3})?" })}
+          <Field id="warn_limit_cents" label={t("settings.warnLimit")} hint={t("settings.warnLimitHint")}>
+            <Input id="warn_limit_cents" name="warn_limit_cents" inputMode="decimal" defaultValue={centsToInput(company.warn_limit_cents)} />
+          </Field>
           {(["thank_you_text", "terms_text"] as const).map((name) => (
             <Field key={name} id={name} label={t(`settings.${name}`)}>
               <Textarea id={name} name={name} rows={3} defaultValue={company[name] ?? ""} />

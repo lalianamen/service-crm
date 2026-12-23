@@ -150,3 +150,22 @@ export async function setLocale(form: FormData) {
   await remember(LOCALE_COOKIE, locale);
   revalidatePath("/", "layout");
 }
+
+/** The database checks the size and that it is a PNG. The previous logo stays for documents sent with it. */
+export async function setLogo(png: string | null): Promise<FormState> {
+  const { db, company } = await requireCompany(["owner"]);
+  const input = z.base64().max(410_000).nullable().safeParse(png);
+  if (!input.success) return { error: "bad_image" };
+  try {
+    await db(async (q) => {
+      const logo = input.data
+        ? await q.insertInto("company_logos").values({ company_id: company.id, png: Buffer.from(input.data, "base64") }).returning("id").executeTakeFirstOrThrow()
+        : null;
+      await q.updateTable("companies").set({ logo_id: logo?.id ?? null }).where("id", "=", company.id).execute();
+    });
+  } catch {
+    return { error: "bad_image" };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}

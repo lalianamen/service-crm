@@ -18,8 +18,8 @@ test("company details are saved, a wrong tax rate keeps what was typed", async (
 
 test("later sections say when they arrive", async ({ page }) => {
   await registerWithCompany(page, "Тест", "Разделы");
-  await page.getByRole("link", { name: "Счета" }).click();
-  await expect(page.getByText("Он появится на этапе 3.")).toBeVisible();
+  await page.getByRole("link", { name: "Расписание" }).click();
+  await expect(page.getByText("Он появится на этапе 6.")).toBeVisible();
 });
 
 test("a section that is not ready offers no other action and does not scroll", async ({ page }) => {
@@ -27,8 +27,8 @@ test("a section that is not ready offers no other action and does not scroll", a
   // the strip for the badge of the hosting, as on the real site
   await page.evaluate(() => document.documentElement.setAttribute("data-host-badge", "1"));
   await expect(page.getByRole("button", { name: "Создать" })).toHaveCount(1);
-  await page.getByRole("link", { name: "Сметы" }).click();
-  await expect(page.getByText("Он появится на этапе 4.")).toBeVisible();
+  await page.getByRole("link", { name: "Отчёты" }).click();
+  await expect(page.getByText("Он появится на этапе 6.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Создать" })).toHaveCount(0);
   const extra = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   expect(await extra()).toBe(0);

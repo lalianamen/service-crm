@@ -6,6 +6,8 @@ import { PageHeader, Panel } from "@/components/panel";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
+import { formatCents } from "@/domain/money";
+import { EstimateList } from "@/features/documents/lists";
 import { JobList } from "@/features/jobs/job-list";
 import { AssetForm } from "@/features/customers/asset-form";
 import { HistoryList } from "@/features/customers/history-list";
@@ -13,6 +15,8 @@ import { formatPhone, phoneHref } from "@/lib/phone";
 import { deleteAsset, setCustomerDeleted } from "@/server/customer-actions";
 import { requireCompany } from "@/server/context";
 import { getCustomer, getHistory } from "@/server/customers";
+import { getCustomerMoney } from "@/server/invoices";
+import { findEstimates } from "@/server/estimates";
 import { listJobs } from "@/server/jobs";
 
 const HISTORY_LIMIT = 50;
@@ -20,10 +24,12 @@ const HISTORY_LIMIT = 50;
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
   const customer = await getCustomer(id);
-  const [{ company }, history, jobs, t, format] = await Promise.all([
+  const [{ company }, history, jobs, estimates, money, t, format] = await Promise.all([
     requireCompany(),
     getHistory({ type: "customer", id: customer.id }, HISTORY_LIMIT),
     listJobs({ customerId: customer.id }),
+    findEstimates({ customerId: customer.id }, 10),
+    getCustomerMoney(customer.id),
     getTranslations(),
     getFormatter(),
   ]);
@@ -82,6 +88,16 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <Badge className="bg-warning text-warning-foreground">{t("customers.needsDetails")}</Badge>
           </div>
         )}
+        {(money.paid > 0 || money.debt > 0) && (
+          <dl className="grid grid-cols-2 gap-3">
+            {([["lifetime", money.paid], ["owes", money.debt]] as const).map(([key, sum]) => (
+              <div key={key} className="rounded-xl border bg-card p-4">
+                <dt className="text-sm text-muted-foreground">{t(`payments.${key}`)}</dt>
+                <dd className={`text-xl font-semibold tabular-nums ${key === "owes" && sum > 0 ? "text-destructive" : ""}`}>{formatCents(sum)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
         <section className="grid gap-3">
           <div className="flex min-h-11 items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">{t("jobs.title")}</h2>
@@ -100,6 +116,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           {jobs.total > jobs.rows.length && (
             <Link href={`/jobs?q=${encodeURIComponent(customer.display_name)}`} className="text-primary underline underline-offset-4">{t("jobs.all")}</Link>
           )}
+        </section>
+        <section className="grid gap-3">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">{t("nav.estimates")}</h2>
+            {!customer.deleted_at && !customer.do_not_service && (
+              <Link href={`/estimates/new?customer=${customer.id}`} className={buttonClass({ variant: "outline" })}><Plus aria-hidden />{t("estimates.new")}</Link>
+            )}
+          </div>
+          {estimates.rows.length > 0 && <EstimateList estimates={estimates.rows} timezone={company.timezone} />}
         </section>
         <div className="grid gap-4 md:grid-cols-2 md:items-start">
           <div className="grid gap-4">

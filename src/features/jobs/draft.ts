@@ -8,12 +8,13 @@ const PREFIX = "crm-draft:";
 export type Draft = { requestId: string; data: JobInput; customerName: string };
 
 export const draftKey = (companyId: string, userId: string, done: boolean) => `${PREFIX}${companyId}:${userId}:${done ? "done" : "job"}`;
+export const estimateDraftKey = (companyId: string, userId: string) => `${PREFIX}${companyId}:${userId}:estimate`;
 
 export function readDraft(key: string): Draft | null {
   try {
     const draft = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
     // an older version of the form is not restored
-    return draft?.data?.place && typeof draft.data.tags === "string" && draft.data.items?.every((i) => typeof i.supplier === "string") ? draft : null;
+    return draft?.data?.place && typeof draft.data.paid === "string" && draft.data.items?.every((i) => typeof i.supplier === "string") ? draft : null;
   } catch {
     return null;
   }

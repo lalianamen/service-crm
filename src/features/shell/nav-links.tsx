@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ClipboardCheck, ClipboardList, Menu, Plus, UserPlus } from "lucide-react";
+import { ClipboardCheck, ClipboardList, FileText, Menu, Plus, UserPlus } from "lucide-react";
 import { useState, type ReactElement } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -53,6 +53,7 @@ export function SideNav({ role }: { role: Role }) {
 const creatable = [
   { key: "doneJob", href: "/jobs/new?done=1", icon: ClipboardCheck },
   { key: "newJob", href: "/jobs/new", icon: ClipboardList },
+  { key: "newEstimate", href: "/estimates/new", icon: FileText },
   { key: "newCustomer", href: "/customers/new", icon: UserPlus },
 ] as const;
 

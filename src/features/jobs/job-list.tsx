@@ -3,10 +3,11 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/badge";
 import { formatCents } from "@/domain/money";
 import type { JobRow } from "@/server/jobs";
+import { PayBadge } from "@/features/documents/pay-badge";
 import { StatusBadge } from "./status-badge";
 
 type Row = Pick<JobRow, "id" | "number" | "title" | "status" | "customer" | "address" | "scheduled_start" | "completed_at"> &
-  Partial<Pick<JobRow, "total_cents" | "assignees" | "created_at" | "callback" | "tags">>;
+  Partial<Pick<JobRow, "total_cents" | "assignees" | "created_at" | "callback" | "tags" | "pay_status" | "balance_cents">>;
 
 export async function JobList({ jobs, timezone, showCustomer = true }: { jobs: Row[]; timezone: string; showCustomer?: boolean }) {
   const t = await getTranslations("jobs");
@@ -36,6 +37,7 @@ export async function JobList({ jobs, timezone, showCustomer = true }: { jobs: R
             </span>
             <span className="flex flex-wrap justify-end gap-1 md:justify-start">
               <StatusBadge status={job.status} />
+              {job.pay_status && (job.pay_status !== "not_invoiced" || job.status === "completed") && (job.total_cents ?? 0) > 0 && <PayBadge status={job.pay_status} balance={job.balance_cents} />}
               {job.callback && <Badge variant="outline">{t("callbackShort")}</Badge>}
             </span>
             {job.total_cents !== undefined && (

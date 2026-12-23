@@ -33,12 +33,11 @@ export const env = {
     const { FILES_URL: url, FILES_KEY_ID: accessKeyId, FILES_SECRET: secretAccessKey, FILES_REGION: region } = process.env;
     return url && accessKeyId && secretAccessKey && region ? { url: url.replace(/\/$/, ""), accessKeyId, secretAccessKey, region } : null;
   },
-  /** Without a mail server the site works, but cannot send password links. */
-  get smtpUrl() {
-    return process.env.SMTP_URL || null;
-  },
-  get mailFrom() {
-    return required("MAIL_FROM");
+  /** Gmail with an app password, or any mail server. Without either the site works, but sends no email. */
+  get mail() {
+    const { GMAIL_USER: user, GMAIL_APP_PASSWORD: pass, SMTP_URL: url } = process.env;
+    if (user && pass) return { transport: { host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s/g, "") } }, from: user };
+    return url ? { transport: url, from: required("MAIL_FROM") } : null;
   },
   get openSignup() {
     return process.env.SIGNUP === "open";

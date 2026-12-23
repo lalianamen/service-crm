@@ -17,8 +17,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { centsToInput, formatCents } from "@/domain/money";
 import { StreetField } from "@/features/customers/street-field";
 import { itemKinds, jobSchema, type ItemInput, type ItemKind, type JobData, type JobInput } from "@/schemas/job";
+import { paymentMethods } from "@/schemas/document";
 import type { Duplicate } from "@/server/customer-actions";
 import { customerPlaces, saveJob, type AssetOption, type Place } from "@/server/job-actions";
+import { saveEstimate } from "@/server/estimate-actions";
 import type { Listed, PriceSuggestion } from "@/server/price";
 import type { JobWords } from "@/server/jobs";
 import type { ErrorCode } from "@/server/result";
@@ -47,6 +49,8 @@ export type JobFormProps = {
   callbackNumber?: number;
   /** Where an unsaved new job is kept on this device; null when there is nothing to keep. */
   draftKey: string | null;
+  /** The form makes an estimate instead of a job; `optionId` null adds an option. */
+  estimate?: { id: string | null; optionId: string | null; updatedAt: string | null };
 };
 
 const newItem = (kind: ItemKind, item: Partial<ItemInput> & { name: string }): ItemInput => ({
@@ -54,7 +58,7 @@ const newItem = (kind: ItemKind, item: Partial<ItemInput> & { name: string }): I
   price_item_id: null, save_to_price: false, children: [], ...item,
 });
 
-export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, templates, words, callbackNumber, draftKey }: JobFormProps) {
+export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, templates, words, callbackNumber, draftKey, estimate }: JobFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [requestId, setRequestId] = useState(firstRequestId);
@@ -131,7 +135,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
         setPlaces(found.places);
         setAssets(found.assets);
         const sites = found.places.filter((p) => !p.is_office);
-        if (found.type === "homeowner" && sites.length === 1 && !job && !getValues("place.street")) fillPlace(sites[0]);
+        if (found.type === "homeowner" && sites.length === 1 && !job && !estimate?.id && !getValues("place.street")) fillPlace(sites[0]);
       })
       .catch(() => {});
     return () => {
@@ -161,12 +165,15 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       setError(undefined);
       setDuplicates([]);
       try {
-        const result = await saveJob({ id: job?.id ?? null, requestId, updatedAt: job?.updatedAt ?? null, ignoreDuplicates, data: getValues() });
+        const data = getValues();
+        const result = estimate
+          ? await saveEstimate({ ...estimate, requestId, ignoreDuplicates, data })
+          : await saveJob({ id: job?.id ?? null, requestId, updatedAt: job?.updatedAt ?? null, ignoreDuplicates, data });
         if (result.status === "saved") {
           state.current.saved = true;
           if (draftKey) writeDraft(draftKey, null);
           setLeaving(true);
-          router.push(`/jobs/${result.id}`);
+          router.push(`/${estimate ? "estimates" : "jobs"}/${result.id}`);
         } else if (result.status === "duplicates") setDuplicates(result.duplicates);
         else setError(result.error);
       } catch {
@@ -266,7 +273,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
         )}
       </Panel>
 
-      {hasCustomer && (
+      {hasCustomer && !estimate && (
         <Panel title={t("assets.one")}>
           <div className="grid gap-4">
             <Field id="asset" label={t("assets.choose")} hint={t("assets.hint")}>
@@ -391,11 +398,30 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
 
       <datalist id="suppliers">{words.suppliers.map((x) => <option key={x} value={x} />)}</datalist>
 
+      {estimate ? (
+        <Panel title={t("estimates.forCustomer")}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {input("estimate.option_name", t("estimates.optionName"), { hint: t("estimates.optionHint") })}
+            {input("estimate.valid_until", t("estimates.validUntil"), { type: "date" })}
+            <Field id="message" label={t("estimates.message")} hint={t("estimates.messageHint")} className="sm:col-span-2">
+              <Textarea id="message" {...register("estimate.message")} />
+            </Field>
+          </div>
+        </Panel>
+      ) : (
       <Panel title={t("jobs.when")}>
         <div className="grid gap-4 sm:grid-cols-2">
           {done
             ? input("completed", t("jobs.completed"), { type: "datetime-local" })
             : input("scheduled", t("jobs.scheduled"), { type: "datetime-local", hint: t("common.optional") })}
+          {done && !job && (
+            <Field id="paid" label={t("payments.atOnce")} hint={t("payments.atOnceHint")}>
+              <NativeSelect id="paid" className="w-full" {...register("paid")}>
+                <Option value="">{t("payments.notYet")}</Option>
+                {paymentMethods.map((m) => <Option key={m} value={m}>{t(`payments.methods.${m}`)}</Option>)}
+              </NativeSelect>
+            </Field>
+          )}
           {people.length > 1 && (
             <fieldset>
               <legend className="mb-1 text-sm font-medium">{t("jobs.assignees")}</legend>
@@ -409,8 +435,9 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           )}
         </div>
       </Panel>
+      )}
 
-      <details className="group rounded-xl border bg-card" open={job !== null || (failed && Boolean(formState.errors.discount || formState.errors.tax_rate)) || undefined}>
+      <details className="group rounded-xl border bg-card" open={job !== null || Boolean(estimate?.id) || (failed && Boolean(formState.errors.discount || formState.errors.tax_rate)) || undefined}>
         <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:px-5">
           {t("jobs.more")}
           <ChevronDown className="ml-auto size-5 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden />
@@ -420,11 +447,15 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           <Field id="note" label={t("jobs.note")} hint={t("jobs.noteHint")} className="col-span-2">
             <Textarea id="note" {...register("note")} />
           </Field>
+          {!estimate && (
+            <>
           {input("job_type", t("jobs.type"), { list: "job-types", placeholder: t("jobs.typeHint") })}
           {input("source", t("customers.source"), { list: "job-sources" })}
           {input("tags", t("jobs.tags"), { className: "col-span-2", hint: [t("jobs.tagsHint"), words.tags.slice(0, 8).join(", ")].filter(Boolean).join(" ") })}
           <datalist id="job-types">{words.types.map((x) => <option key={x} value={x} />)}</datalist>
           <datalist id="job-sources">{words.sources.map((x) => <option key={x} value={x} />)}</datalist>
+            </>
+          )}
           {input("discount", t("jobs.discount"), { inputMode: "decimal" })}
           <Field id="discount_type" label={t("jobs.discountType")}>
             <NativeSelect id="discount_type" className="w-full" {...register("discount_type")}>
@@ -433,12 +464,12 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             </NativeSelect>
           </Field>
           {input("tax_rate", t("jobs.taxRate"), { inputMode: "decimal" })}
-          <Field id="work_mode" label={t("jobs.workMode")}>
+          {!estimate && <Field id="work_mode" label={t("jobs.workMode")}>
             <NativeSelect id="work_mode" className="w-full" {...register("work_mode")}>
               <Option value="field">{t("workModes.field")}</Option>
               <Option value="shop">{t("workModes.shop")}</Option>
             </NativeSelect>
-          </Field>
+          </Field>}
         </div>
       </details>
 

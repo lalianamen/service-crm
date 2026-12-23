@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCents } from "@/domain/money";
 import { industries } from "@/presets";
 
 const text = (max: number) => z.string().trim().max(max);
@@ -32,6 +33,12 @@ export const companySchema = z.object({
     .pipe(z.string().regex(/^\d{1,3}(\.\d{1,3})?$/))
     .transform(Number)
     .pipe(z.number().max(100)),
+  warn_limit_cents: z.string().transform((value, ctx) => {
+    const cents = value.trim() ? parseCents(value) : 0;
+    if (typeof cents === "number" && cents >= 0) return cents;
+    ctx.addIssue({ code: "custom", message: "bad_money" });
+    return z.NEVER;
+  }),
 });
 
 export const invitationSchema = z.object({

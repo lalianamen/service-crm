@@ -20,7 +20,7 @@ export async function JobFilters({ query, words, people, views }: {
 }) {
   const t = await getTranslations();
   const current = jobQueryString(query);
-  const count = [query.from || query.to, query.person, query.min || query.max, query.source, query.type, query.tag, query.callback, query.sort].filter(Boolean).length;
+  const count = [query.from || query.to, query.person, query.min || query.max, query.source, query.type, query.tag, query.callback, query.pay, query.sort].filter(Boolean).length;
   const select = (name: "person" | "source" | "type" | "tag", label: string, options: { value: string; name: string }[]) =>
     options.length > 0 && (
       <Field id={`f-${name}`} label={label}>
@@ -66,6 +66,13 @@ export async function JobFilters({ query, words, people, views }: {
             {select("type", t("jobs.type"), plain(words.types))}
             {select("source", t("customers.source"), plain(words.sources))}
             {select("tag", t("jobs.tags"), plain(words.tags))}
+            <Field id="f-pay" label={t("payments.title")}>
+              <NativeSelect id="f-pay" name="pay" defaultValue={query.pay} className="w-full">
+                <Option value="">{t("common.all")}</Option>
+                <Option value="debt">{t("payments.debt")}</Option>
+                {(["overdue", "paid", "not_invoiced"] as const).map((s) => <Option key={s} value={s}>{t(`payStatuses.${s}`)}</Option>)}
+              </NativeSelect>
+            </Field>
             <Field id="f-sort" label={t("jobs.sort")}>
               <NativeSelect id="f-sort" name="sort" defaultValue={query.sort} className="w-full">
                 <Option value="">{t("jobs.sortNew")}</Option>

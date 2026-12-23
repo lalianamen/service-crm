@@ -7,6 +7,7 @@ import { env } from "./env";
 // Values arrive the way database.types.ts describes them.
 const types = new pg.TypeOverrides();
 types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (v) => new Date(v).toISOString());
+types.setTypeParser(pg.types.builtins.DATE, (v) => v);
 types.setTypeParser(pg.types.builtins.INT8, Number);
 types.setTypeParser(pg.types.builtins.NUMERIC, Number);
 

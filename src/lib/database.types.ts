@@ -86,6 +86,7 @@ export interface Companies {
   industry: Generated<string>;
   legal_name: string | null;
   license_number: string | null;
+  logo_id: string | null;
   name: string;
   phone: string | null;
   request_id: string | null;
@@ -96,9 +97,17 @@ export interface Companies {
   timezone: Generated<string>;
   unit: string | null;
   updated_at: Generated<string>;
+  warn_limit_cents: Generated<number>;
   website: string | null;
   work_mode: Generated<WorkMode>;
   zip: string | null;
+}
+
+export interface CompanyLogos {
+  company_id: string;
+  created_at: Generated<string>;
+  id: Generated<string>;
+  png: Buffer;
 }
 
 export interface CustomerAssets {
@@ -162,6 +171,76 @@ export interface DocumentCounters {
   last_number: Generated<number>;
 }
 
+export interface DocumentLinks {
+  company_id: string;
+  created_at: Generated<string>;
+  estimate_id: string | null;
+  expires_at: string;
+  id: Generated<string>;
+  invoice_id: string | null;
+  revoked_at: string | null;
+  token_hash: string;
+}
+
+export interface DocumentRevisions {
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  estimate_id: string | null;
+  id: Generated<string>;
+  invoice_id: string | null;
+  snapshot: Json;
+  version: number;
+}
+
+export interface EstimateOptions {
+  answered_at: string | null;
+  answered_by: string | null;
+  answered_name: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  discount_cents: Generated<number>;
+  discount_type: Generated<DiscountType>;
+  discount_value: Generated<number>;
+  estimate_id: string;
+  id: Generated<string>;
+  items: Generated<Json>;
+  name: Generated<string>;
+  position: Generated<number>;
+  status: Generated<string>;
+  subtotal_cents: Generated<number>;
+  tax_cents: Generated<number>;
+  tax_rate: Generated<number>;
+  total_cents: Generated<number>;
+  updated_at: Generated<string>;
+}
+
+export interface Estimates {
+  address_note: Generated<string>;
+  city: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  customer_id: string;
+  deleted_at: string | null;
+  id: Generated<string>;
+  issuer_id: string;
+  message: Generated<string>;
+  note: Generated<string>;
+  number: number;
+  outcome: Generated<string>;
+  request_id: string | null;
+  search_text: Generated<string>;
+  state: Generated<string>;
+  street: Generated<string>;
+  title: Generated<string>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+  valid_until: string;
+  zip: Generated<string>;
+}
+
 export interface Invitations {
   accepted_at: string | null;
   accepted_by: string | null;
@@ -177,6 +256,21 @@ export interface Invitations {
    * SHA-256 of the token. The token itself is never stored.
    */
   token_hash: string;
+}
+
+export interface Invoices {
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  due_date: string;
+  id: Generated<string>;
+  invoice_date: string;
+  issuer_id: string;
+  job_id: string;
+  message: Generated<string>;
+  number: number;
+  status: Generated<string>;
+  updated_at: Generated<string>;
 }
 
 export interface JobAssignees {
@@ -205,6 +299,21 @@ export interface JobFiles {
   updated_at: Generated<string>;
 }
 
+export interface JobMoney {
+  balance_cents: number | null;
+  company_id: string | null;
+  due_date: string | null;
+  invoice_id: string | null;
+  invoice_number: number | null;
+  invoice_status: string | null;
+  job_id: string | null;
+  overpaid_cents: number | null;
+  paid_cents: number | null;
+  pay_status: string | null;
+  refunded_cents: number | null;
+  total_cents: number | null;
+}
+
 export interface Jobs {
   address_note: Generated<string>;
   asset_id: string | null;
@@ -225,6 +334,7 @@ export interface Jobs {
    * Cents, or hundredths of a percent: 1000 is 10%
    */
   discount_value: Generated<number>;
+  estimate_option_id: string | null;
   id: Generated<string>;
   job_type: Generated<string>;
   note: Generated<string>;
@@ -303,6 +413,24 @@ export interface Memberships {
   user_id: string;
 }
 
+export interface Payments {
+  amount_cents: number;
+  check_number: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  job_id: string;
+  kind: string;
+  method: string;
+  note: Generated<string>;
+  paid_on: string;
+  refund_of: string | null;
+  request_id: string | null;
+  updated_at: Generated<string>;
+}
+
 export interface PriceCategories {
   company_id: string;
   created_at: Generated<string>;
@@ -376,18 +504,26 @@ export interface DB {
   activity_events: ActivityEvents;
   addresses: Addresses;
   companies: Companies;
+  company_logos: CompanyLogos;
   customer_assets: CustomerAssets;
   customer_contacts: CustomerContacts;
   customers: Customers;
   document_counters: DocumentCounters;
+  document_links: DocumentLinks;
+  document_revisions: DocumentRevisions;
+  estimate_options: EstimateOptions;
+  estimates: Estimates;
   invitations: Invitations;
+  invoices: Invoices;
   job_assignees: JobAssignees;
   job_files: JobFiles;
+  job_money: JobMoney;
   job_templates: JobTemplates;
   jobs: Jobs;
   line_item_costs: LineItemCosts;
   line_items: LineItems;
   memberships: Memberships;
+  payments: Payments;
   price_categories: PriceCategories;
   price_item_costs: PriceItemCosts;
   price_item_suppliers: PriceItemSuppliers;

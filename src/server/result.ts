@@ -14,12 +14,25 @@ const KNOWN = [
   "bad_step",
   "bad_percent",
   "prices_changed",
+  "refund_too_big",
+  "has_refund",
+  "name_required",
+  "already_answered",
+  "estimate_expired",
+  "estimate_changed",
 ] as const;
 export type ErrorCode =
   | (typeof KNOWN)[number]
   | "invalid"
   | "name_taken"
   | "bad_file"
+  | "bad_image"
+  | "invoice_sent"
+  | "estimate_has_job"
+  | "too_many_options"
+  | "bad_email"
+  | "mail_off"
+  | "mail_failed"
   | "bad_table"
   | "too_many_files"
   | "upload_failed"

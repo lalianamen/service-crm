@@ -1248,6 +1248,7 @@
     "balance": "Balance",
     "number": "Number",
     "due": "Due",
-    "date": "Invoice date"
+    "date": "Invoice date",
+    "openInvoices": "Open invoices"
   }
 }

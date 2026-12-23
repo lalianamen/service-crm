@@ -45,7 +45,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
         <Field id="to" label={t("to")}><Input id="to" name="to" type="date" defaultValue={period.to} /></Field>
         <Button type="submit" variant="secondary" className="col-span-2 sm:col-span-1">OK</Button>
       </form>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {(["billed", "received", "average", "debt"] as const).map((key) => (
             <div key={key} className="rounded-xl border bg-card p-4">
@@ -76,7 +76,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
                 ])}
                 foot={[t("total"), r.debts.length, formatCents(r.debt)]}
               />
-              <Link href="/invoices?tab=open" className="mt-2 inline-flex min-h-11 items-center text-primary underline">{t("invoices")}</Link>
+              <Link href="/invoices?tab=open" className="mt-2 inline-flex min-h-11 items-center text-primary underline">{t("openInvoices")}</Link>
             </>
           )}
         </Panel>
@@ -97,7 +97,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             </>
           )}
         </Panel>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <Panel title={t("sources")} action={csv("sources")}>
             {!r.sources.length ? empty : <Table head={[t("source"), t("customers"), t("jobsCount"), t("sum")]} rows={r.sources.slice(0, FEW).map((s) => [s.source || t("noSource"), s.customers, s.jobs, formatCents(s.sum)])} />}
           </Panel>

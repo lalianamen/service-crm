@@ -28,6 +28,11 @@ export function navFor(role: Role) {
   return role === "technician" ? navItems.filter((i) => i.technician) : navItems;
 }
 
+/** A section that a later stage builds. "New customer" there would look like the way to make an estimate or a job. */
+export function isSoon(pathname: string) {
+  return navItems.some((i) => i.stage && isActive(i.href, pathname));
+}
+
 export function isActive(href: string, pathname: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }

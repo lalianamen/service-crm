@@ -17,7 +17,7 @@ export const viewport: Viewport = { themeColor: "#f3f6f7", viewportFit: "cover" 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang={await getLocale()} data-host-badge={process.env.HOST_BADGE || undefined} className={`${golos.variable} h-full antialiased`}>
-      <body className="min-h-full pb-(--host-badge)">
+      <body className="min-h-full pb-(--host-badge) md:pb-0">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>

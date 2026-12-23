@@ -1,10 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import { Plus, Search } from "lucide-react";
-import Link from "next/link";
-import { buttonClass } from "@/components/ui/button";
+import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CompanySwitcher } from "@/features/shell/company-switcher";
-import { BottomNav, SideNav } from "@/features/shell/nav-links";
+import { BottomNav, NewCustomerLink, SideNav } from "@/features/shell/nav-links";
 import { requireCompany } from "@/server/context";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -33,14 +31,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 <Search className="pointer-events-none absolute top-3 left-3 size-5 text-muted-foreground" aria-hidden />
                 <Input name="q" type="search" aria-label={t("search")} placeholder={t("search")} className="pl-10" />
               </form>
-              <Link href="/customers/new" className={buttonClass({ className: "ml-auto hidden md:inline-flex" })}>
-                <Plus aria-hidden />
-                {t("newCustomer")}
-              </Link>
+              <NewCustomerLink />
             </>
           )}
         </header>
-        <main id="content" className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-6 md:pt-6 md:pb-12">
+        <main id="content" className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-6 md:pt-6 md:pb-[calc(3rem+var(--host-badge))]">
           {children}
         </main>
       </div>

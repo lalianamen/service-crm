@@ -6,9 +6,10 @@ import { useTranslations } from "next-intl";
 import { Menu, Plus } from "lucide-react";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { buttonClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/server/context";
-import { isActive, navFor } from "./nav";
+import { isActive, isSoon, navFor } from "./nav";
 
 function List({ role, onNavigate }: { role: Role; onNavigate?: () => void }) {
   const t = useTranslations("nav");
@@ -48,6 +49,18 @@ export function SideNav({ role }: { role: Role }) {
   );
 }
 
+/** The button in the header of a computer. */
+export function NewCustomerLink() {
+  const t = useTranslations("nav");
+  if (isSoon(usePathname())) return null;
+  return (
+    <Link href="/customers/new" className={buttonClass({ className: "ml-auto hidden md:inline-flex" })}>
+      <Plus aria-hidden />
+      {t("newCustomer")}
+    </Link>
+  );
+}
+
 export function BottomNav({ role }: { role: Role }) {
   const t = useTranslations("nav");
   const pathname = usePathname();
@@ -71,7 +84,7 @@ export function BottomNav({ role }: { role: Role }) {
           {t(key)}
         </Link>
       ))}
-      {manager && (
+      {manager && !isSoon(pathname) && (
         <Link href="/customers/new" aria-label={t("newCustomer")} className={cn(tab, "text-foreground")}>
           <span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground">
             <Plus className="size-5" aria-hidden />

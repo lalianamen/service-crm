@@ -38,6 +38,8 @@ export type ErrorCode =
   | "too_many_files"
   | "upload_failed"
   | "unknown"
+  | "bad_line"
+  | "number_taken"
   | "bad_webhook"
   | "assistant_off"
   | "assistant_failed"

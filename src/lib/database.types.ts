@@ -85,6 +85,21 @@ export interface ApiKeys {
   user_id: Generated<string>;
 }
 
+export interface Calls {
+  caller: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  customer_id: string | null;
+  draft: Generated<Json>;
+  id: Generated<string>;
+  lead_id: string | null;
+  line_id: string;
+  outcome: Generated<string>;
+  seconds: number | null;
+  sid: string;
+  turns: Generated<Json>;
+}
+
 export interface Companies {
   city: string | null;
   created_at: Generated<string>;
@@ -483,6 +498,19 @@ export interface Payments {
   updated_at: Generated<string>;
 }
 
+export interface PhoneLines {
+  about: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  forward_to: Generated<string>;
+  id: Generated<string>;
+  language: Generated<string>;
+  mode: Generated<string>;
+  number: string;
+  updated_at: Generated<string>;
+}
+
 export interface PriceCategories {
   company_id: string;
   created_at: Generated<string>;
@@ -577,6 +605,7 @@ export interface DB {
   activity_events: ActivityEvents;
   addresses: Addresses;
   api_keys: ApiKeys;
+  calls: Calls;
   companies: Companies;
   company_logos: CompanyLogos;
   customer_assets: CustomerAssets;
@@ -601,6 +630,7 @@ export interface DB {
   line_items: LineItems;
   memberships: Memberships;
   payments: Payments;
+  phone_lines: PhoneLines;
   price_categories: PriceCategories;
   price_item_costs: PriceItemCosts;
   price_item_suppliers: PriceItemSuppliers;

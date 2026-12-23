@@ -31,6 +31,7 @@ test("a website sends a lead, it becomes a job; a revoked key is dead", async ({
 
   await page.goto("/");
   await page.getByRole("link", { name: /Новые заявки/ }).click();
+  await page.waitForURL("**/leads");
   await page.getByRole("link", { name: /Боб Тестов/ }).click();
   await expect(page.getByText("Не холодит кондиционер")).toBeVisible();
   await page.getByRole("link", { name: "Создать работу" }).click();

@@ -32,6 +32,10 @@ export const env = {
   get anthropicKey() {
     return process.env.ANTHROPIC_API_KEY || null;
   },
+  /** Twilio calls the site; this token proves that it is Twilio. Without it there is no telephony. */
+  get twilioToken() {
+    return process.env.TWILIO_AUTH_TOKEN || null;
+  },
   /** Without a storage the site works, but photos and files are off. */
   get files() {
     const { FILES_URL: url, FILES_KEY_ID: accessKeyId, FILES_SECRET: secretAccessKey, FILES_REGION: region } = process.env;

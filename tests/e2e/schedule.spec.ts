@@ -31,8 +31,12 @@ test("a visit is planned from the phone, shows on the home page and only to its 
   await page.getByRole("link", { name: "Изменить" }).first().click();
   await expect(page.getByLabel("Сколько займёт")).toHaveValue("90");
   await page.goto("/jobs/new");
-  await page.getByLabel("Дата и время визита").fill(`${today}T14:00`);
-  await expect(page.getByText("В это время уже есть: №1 Анна Визит, 13:00")).toBeVisible();
+  // the robot may type before the page is ready to listen
+  await expect(async () => {
+    await page.getByLabel("Дата и время визита").fill("");
+    await page.getByLabel("Дата и время визита").fill(`${today}T14:00`);
+    await expect(page.getByText("В это время уже есть: №1 Анна Визит, 13:00")).toBeVisible({ timeout: 2000 });
+  }).toPass();
 
   await tech.goto("/schedule?view=list");
   await expect(tech.getByRole("link", { name: /Анна Визит/ })).toBeVisible();

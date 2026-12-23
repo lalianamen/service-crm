@@ -292,7 +292,7 @@
     "city": "City",
     "state": "State",
     "zip": "ZIP",
-    "phone": "Phone",
+    "phone": "Telephony",
     "email": "Email",
     "website": "Website",
     "documents": "For estimates and invoices",
@@ -318,7 +318,8 @@
     "backup": "Backups",
     "backupHint": "A daily copy of the database",
     "api": "Connections",
-    "apiHint": "Keys for other programs, AI assistants, notices"
+    "apiHint": "Keys for other programs, AI assistants, notices",
+    "phoneHint": "Taking calls and the AI operator"
   },
   "team": {
     "title": "Team",
@@ -538,7 +539,9 @@
     "import_in_use": "Something was added to these records later: an invoice, a payment, a file or another import. Undo what came later first",
     "assistant_off": "The assistant is not connected. Everything can be typed by hand",
     "assistant_failed": "The assistant did not answer. Try again or type it by hand",
-    "bad_webhook": "An address that starts with https:// and at least one event are needed"
+    "bad_webhook": "An address that starts with https:// and at least one event are needed",
+    "bad_line": "Check the numbers: 10 digits are needed, and a number cannot be forwarded to itself",
+    "number_taken": "This number is added already"
   },
   "mail": {
     "resetSubject": "New password for Service CRM",
@@ -1360,5 +1363,58 @@
     "docs": "For a developer",
     "docsHint": "The address of the API and what can be called.",
     "docsLink": "Full description"
+  },
+  "calls": {
+    "title": "Calls",
+    "empty": "No calls yet",
+    "emptyHint": "They appear when a number is connected in Settings, Telephony.",
+    "hidden": "Hidden number",
+    "length": "{minutes} min {seconds} s",
+    "back": "Call back {number}",
+    "lead": "Lead",
+    "customer": "Customer",
+    "text": "Text of the call",
+    "caller": "Caller",
+    "assistant": "AI operator",
+    "outcomes": {
+      "active": "Now",
+      "answered": "Answered",
+      "assistant": "Talked to the operator",
+      "missed": "Missed"
+    }
+  },
+  "phone": {
+    "title": "Telephony",
+    "hint": "A call to the Twilio number rings you first. If you do not pick up, the AI operator answers: it finds out what is needed, the name, the address and a convenient time, and creates a lead. It never promises prices or visit times.",
+    "off": "The Twilio key is not set, calls are not taken. The settings can be prepared in advance.",
+    "noAssistant": "The Claude key is not set. Instead of a talk, the program asks for the name, the address and what is needed, and writes the words of the caller into a lead.",
+    "consent": "The operator says at the start that it is a program and that the call is transcribed. The sound is not stored. California requires the consent of both sides to record a call, so this notice cannot be turned off. Show the wording to a lawyer.",
+    "number": "Twilio number",
+    "numberHint": "Customers call it",
+    "language": "Language of the operator",
+    "languages": {
+      "en": "English",
+      "es": "Spanish",
+      "ru": "Russian"
+    },
+    "mode": "Who answers",
+    "forward": "Me first, then the operator",
+    "assistant": "The operator at once",
+    "forwardTo": "Your phone",
+    "forwardHint": "It rings for 20 seconds. If your voicemail starts earlier, the operator will not answer: turn it off or make it start later.",
+    "transferHint": "Optional. The operator transfers here when a person is asked for",
+    "about": "What the operator may tell",
+    "aboutHint": "Services, areas, working hours. It will not say what is not here",
+    "add": "Add the number",
+    "save": "Save",
+    "new": "New number",
+    "remove": "Remove",
+    "removeTitle": "Remove the number {number}?",
+    "removeHint": "The CRM stops taking its calls. The history of calls stays.",
+    "setup": "How to connect Twilio",
+    "setup1": "Buy a number in Twilio and copy the Auth Token from the main page of the console.",
+    "setup2": "Add it in Netlify to the variables of the site under the name TWILIO_AUTH_TOKEN. Do not send it in the chat. The key works after the next release of the site.",
+    "setup3": "In the settings of the number in Twilio paste the two addresses below.",
+    "price": "Twilio prices as of December 23, 2026: a number is $1.15 a month, an incoming call $0.0085 a minute, speech recognition from $0.02 for each phrase. A two-minute talk with the operator costs about 20 to 25 cents together with Claude, which is our estimate."
   }
 }

@@ -10,10 +10,12 @@ export const MODEL = "claude-opus-5-6";
  * One question to the model with an answer of a fixed shape. null: it could not answer.
  * Neither the question nor the answer is logged: both may speak of a customer.
  */
-export async function askModel<T extends z.ZodType>({ system, text, reply, maxTokens = 16_000 }: { system: string; text: string; reply: T; maxTokens?: number }): Promise<z.output<T> | null> {
+export async function askModel<T extends z.ZodType>({ system, text, reply, maxTokens = 16_000, timeout = 45_000 }: {
+  system: string; text: string; reply: T; maxTokens?: number; timeout?: number;
+}): Promise<z.output<T> | null> {
   const apiKey = env.anthropicKey;
   if (!apiKey) return null;
-  const client = new Anthropic({ apiKey, timeout: 45_000, maxRetries: 0, logLevel: "off" });
+  const client = new Anthropic({ apiKey, timeout, maxRetries: 0, logLevel: "off" });
   try {
     const response = await client.beta.messages.parse({
       model: MODEL,

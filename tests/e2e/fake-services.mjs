@@ -19,10 +19,25 @@ function census(url) {
 }
 
 // The assistant. It "hears" three things, and invents a model on purpose: the site has to notice.
+/** The operator: asks for the address, then says goodbye. "человек" asks for a person, "молчи" gets no answer. */
+function operator(text) {
+  const known = { name: "Боб Тестов", address: "", need: "Не холодит кондиционер", time: "" };
+  const words = text.slice(text.indexOf("<conversation>"), text.indexOf("</conversation>"));
+  if (words.includes("человек")) return { say: "Соединяю.", next: "transfer", known };
+  if (words.includes("500 Test Ave")) return { say: "Спасибо, мы перезвоним.", next: "finish", known: { ...known, address: "500 Test Ave", time: "завтра утром" } };
+  return { say: "Какой адрес?", next: "listen", known };
+}
+
 function claude(body) {
   const { model, messages, system, output_config } = JSON.parse(body);
   const text = String(messages[0].content);
   if (text.includes("молчи")) return new Response("{}", { status: 529 });
+  const answered = (answer) =>
+    Response.json({
+      id: "msg_test", type: "message", role: "assistant", model, stop_reason: "end_turn", stop_sequence: null,
+      content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 },
+    });
+  if (text.startsWith("<conversation>")) return answered(operator(text));
   const number = (name) => Number(text.match(new RegExp(`(\\d+)\\. \\[\\w+\\] ${name}`))?.[1]) || null;
   // the test sees here whether anything private went out
   const leaked = /\$|180|Анна|323/.test(text + system) || output_config.format.type !== "json_schema";
@@ -37,10 +52,7 @@ function claude(body) {
     ],
     missing: ["Модель мотора"],
   };
-  return Response.json({
-    id: "msg_test", type: "message", role: "assistant", model, stop_reason: "end_turn", stop_sequence: null,
-    content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1, output_tokens: 1 },
-  });
+  return answered(answer);
 }
 
 const real = globalThis.fetch;

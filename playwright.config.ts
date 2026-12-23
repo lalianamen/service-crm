@@ -19,6 +19,7 @@ const env = (p: number) => ({
   FILES_SECRET: "local",
   FILES_REGION: "us-east-2",
   GEOAPIFY_API_KEY: "test-key",
+  TWILIO_AUTH_TOKEN: "test-token",
   NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL("tests/e2e/fake-services.mjs")}`,
 });
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { z } from "zod";
 import { fromLocalInput } from "@/lib/time";
 import { centsToInput } from "@/domain/money";
@@ -14,6 +15,7 @@ import { findInvoices, todayIn } from "./invoices";
 import { saveJob, setJobStatus } from "./job-actions";
 import { getJob, listJobs } from "./jobs";
 import { createLead } from "./lead-actions";
+import { mailLead } from "./lead-mail";
 import { listLeads } from "./leads";
 import { listPriceItems } from "./price";
 import type { ErrorCode } from "./result";
@@ -105,7 +107,10 @@ export const operations: Operation[] = [
       if (!leadSchema.safeParse(input).success) throw new Refusal("invalid");
       const result = await createLead(input, requestId);
       if ("error" in result) throw new Refusal(result.error);
-      return result;
+      const { db, company } = await requireCompany();
+      const { email } = await db((x) => x.selectFrom("companies").select("email").where("id", "=", company.id).executeTakeFirstOrThrow());
+      if (result.fresh) after(() => mailLead(email, result.id, input));
+      return { id: result.id };
     },
   }),
   operation({

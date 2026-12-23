@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Plus } from "lucide-react";
+import { Phone, Plus } from "lucide-react";
 import { Pager } from "@/components/pager";
 import { EmptyState, PageHeader } from "@/components/panel";
 import { LinkTabs } from "@/components/tabs";
@@ -22,7 +22,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/leads">) {
   const link = (tab: string) => `/leads?${new URLSearchParams(Object.entries({ tab, q: query.q }).filter(([, v]) => v))}`;
   return (
     <>
-      <PageHeader title={t("nav.leads")} action={<Link href="/leads/new" className={buttonClass()}><Plus aria-hidden />{t("leads.new")}</Link>} />
+      <PageHeader title={t("nav.leads")} action={<span className="flex gap-2">
+        <Link href="/calls" className={buttonClass({ variant: "outline" })}><Phone aria-hidden />{t("calls.title")}</Link>
+        <Link href="/leads/new" className={buttonClass()}><Plus aria-hidden />{t("leads.new")}</Link>
+      </span>} />
       <LinkTabs label={t("nav.leads")} tabs={leadTabs.map((tab) => ({ href: link(tab), name: t(`leads.tabs.${tab}`), active: tab === query.tab }))} />
       <form role="search" className="mb-4 flex gap-2" key={query.q}>
         <input type="hidden" name="tab" value={query.tab} />

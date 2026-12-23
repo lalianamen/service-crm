@@ -8,22 +8,24 @@ import { MANAGERS, requireCompany } from "./context";
 import { errorCode, type ErrorCode, type FormState } from "./result";
 
 /** The same request twice gives the same lead. */
-export async function createLead(input: unknown, requestId: string): Promise<{ id: string } | { error: ErrorCode }> {
+export async function createLead(input: unknown, requestId: string): Promise<{ id: string; fresh: boolean } | { error: ErrorCode }> {
   const { db, company } = await requireCompany(MANAGERS);
-  const lead = leadSchema.safeParse(input);
-  if (!lead.success || !z.uuid().safeParse(requestId).success) return { error: "invalid" };
+  const parsed = leadSchema.safeParse(input);
+  if (!parsed.success || !z.uuid().safeParse(requestId).success) return { error: "invalid" };
   try {
-    const id = await db(async (q) => {
+    const lead = await db(async (q) => {
       const added = await q
         .insertInto("leads")
-        .values({ ...lead.data, company_id: company.id, request_id: requestId })
+        .values({ ...parsed.data, company_id: company.id, request_id: requestId })
         .onConflict((c) => c.columns(["company_id", "request_id"]).doNothing())
         .returning("id")
         .executeTakeFirst();
-      return (added ?? (await q.selectFrom("leads").select("id").where("company_id", "=", company.id).where("request_id", "=", requestId).executeTakeFirstOrThrow())).id;
+      if (added) return { ...added, fresh: true };
+      const existing = await q.selectFrom("leads").select("id").where("company_id", "=", company.id).where("request_id", "=", requestId).executeTakeFirstOrThrow();
+      return { ...existing, fresh: false };
     });
     revalidatePath("/", "layout");
-    return { id };
+    return lead;
   } catch (error) {
     return { error: errorCode(error) };
   }

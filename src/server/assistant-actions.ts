@@ -15,6 +15,8 @@ Write in the professional English of the American trade. Rules:
 - Use only what the note says. Never add work, parts, brands, models, serial numbers, sizes, quantities, test readings or prices that are not in it. What is not said stays out of the draft; name it in "missing" if a customer document would normally have it.
 - "service" is labour, "equipment" is a unit installed as a whole (condenser, furnace, air handler, thermostat), "material" is a part or a consumable. When a part was replaced, give the labour as a service, and give the part as a material too.
 - "price_item" is the number of an item of the same kind from the price list, only when it is certainly the same thing. When in doubt, null: the person will choose.
+- When the note tells what a job consists of, put it into the description of the service, one thing on a line, each a short sentence. Do not repeat the name there.
+- "quantity" may be counted from the note: two systems with three heads of the same size each are 6 heads. Different sizes are separate lines. What was not counted is null.
 - Money in the note is ignored, except that you may mention in "missing" that a price was named.
 - The summary is for the customer: plain, polite, no jargon, no promises or guarantees.
 - Leave out names, phone numbers and addresses of people.
@@ -62,8 +64,8 @@ export async function draftJob(input: { text: string; planned: boolean }): Promi
         const quantity = item.quantity && item.quantity > 0 && item.quantity <= 10_000 ? Math.round(item.quantity * 1000) / 1000 : null;
         return name
           ? [{
-              kind: item.kind, name: known?.name ?? name, translation: item.name_ru.trim(), description: known ? "" : item.description.trim().slice(0, 5000),
-              quantity, doubts: known ? [] : unsaid(`${name} ${item.description}`, text), listed: known,
+              kind: item.kind, name: known?.name ?? name, translation: item.name_ru.trim(), description: known?.description ? "" : item.description.trim().slice(0, 5000),
+              quantity, doubts: unsaid(`${known ? "" : name} ${known?.description ? "" : item.description}`, text), listed: known,
             }]
           : [];
       }),

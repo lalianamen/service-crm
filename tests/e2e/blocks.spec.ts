@@ -89,7 +89,7 @@ test("one document: four multi-zone systems, a second option, blocks shown and h
   await expect(sheet).not.toContainText("condenser");
   await expect(sheet).not.toContainText("Line set");
   const stages = page.getByRole("navigation", { name: "Этапы документа" });
-  await expect(stages.getByRole("link")).toHaveCount(2);
+  await expect(stages.getByRole("link", { name: /Смета|Работа/ })).toHaveCount(2);
   await page.getByLabel("Материалы").selectOption({ label: "с ценами" });
   await expect(sheet.getByText("Line set")).toBeVisible();
   // the same form edits it, and comes back to the invoice; the lines of the block that is off are still there

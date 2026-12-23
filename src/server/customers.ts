@@ -118,3 +118,11 @@ export async function getHistory(entity?: { type: string; id: string }, limit = 
   );
 }
 export type HistoryEvent = Awaited<ReturnType<typeof getHistory>>[number];
+
+/** Who a document is for: the name with everything needed to call or write. For the owner and the office. */
+export async function getContacts(id: string) {
+  const { db, company } = await requireCompany(MANAGERS);
+  const rows = await db((q) => q.selectFrom("customer_contacts").select(["type", "value"]).where("company_id", "=", company.id).where("customer_id", "=", id)
+    .where("deleted_at", "is", null).orderBy("is_primary", "desc").orderBy("created_at").execute());
+  return { phones: rows.filter((c) => c.type === "phone").map((c) => c.value), email: rows.find((c) => c.type === "email")?.value ?? "" };
+}

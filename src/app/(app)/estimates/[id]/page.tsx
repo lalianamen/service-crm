@@ -3,24 +3,26 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Check, ClipboardList, Copy, Download, Pencil, Plus, Receipt } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PageHeader, Panel } from "@/components/panel";
+import { RecordLayout } from "@/components/record-layout";
 import { PrintButton } from "@/components/print-button";
 import { SubmitButton } from "@/components/submit-button";
 import { buttonClass } from "@/components/ui/button";
 import { active } from "@/domain/blocks";
 import { formatCents } from "@/domain/money";
 import { HistoryList } from "@/features/customers/history-list";
+import { CustomerCard } from "@/features/documents/customer-card";
 import { DocumentView } from "@/features/documents/document-view";
 import { EstimateBadge } from "@/features/documents/estimate-badge";
 import { IssuerSelect } from "@/features/documents/issuer-select";
 import { LicenseWarning } from "@/features/documents/license-warning";
 import { SendPanel } from "@/features/documents/send-panel";
 import { ShowPanel } from "@/features/documents/show-panel";
-import { Stages } from "@/features/documents/stages";
+import { EstimateSteps } from "@/features/documents/stages";
 import { Versions } from "@/features/documents/versions";
 import { cn } from "@/lib/utils";
 import { env } from "@/lib/env";
 import { MANAGERS, requireCompany } from "@/server/context";
-import { getHistory } from "@/server/customers";
+import { getContacts, getHistory } from "@/server/customers";
 import { getIssuers } from "@/server/documents";
 import { chooseOption, noteAnswer, setEstimateDeleted } from "@/server/estimate-actions";
 import { getEstimate } from "@/server/estimates";
@@ -32,10 +34,12 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
   const { company } = await requireCompany(MANAGERS);
   const { id } = await params;
   const e = await getEstimate(id);
-  const [issuers, history, t, format] = await Promise.all([getIssuers(), getHistory({ type: "estimate", id }, HISTORY_LIMIT), getTranslations(), getFormatter()]);
+  const [issuers, contacts, history, t, format] = await Promise.all([getIssuers(), getContacts(e.customer_id), getHistory({ type: "estimate", id }, HISTORY_LIMIT), getTranslations(), getFormatter()]);
   const names = issuers.some((i) => i.id === e.issuer_id) ? issuers : [...issuers, { id: e.issuer_id, name: e.snapshot.issuer.name }];
   const money = e.job && (await getJobMoney(e.job.id));
   const won = e.outcome === "won";
+  const sums = e.options.map((o) => o.total_cents);
+  const [low, high] = [Math.min(...sums), Math.max(...sums)];
   const canEdit = !e.deleted_at && !e.job;
   const expired = e.outcome === "open" && e.valid_until < todayIn(company.timezone);
   return (
@@ -51,10 +55,18 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
             </span>
           }
         />
-        <Stages at="estimate" estimate={e} job={e.job} invoice={money?.invoice ?? null} />
-        <p className="mb-4 flex flex-wrap items-center gap-3">
-          <Link href={`/customers/${e.customer_id}`} className="font-semibold break-words text-primary underline underline-offset-4">{e.customer}</Link>
-        </p>
+      </div>
+      <RecordLayout
+        steps={<EstimateSteps number={e.number} sent={e.revisions.length > 0} outcome={e.outcome} job={e.job} invoice={money?.invoice ?? null} open={canEdit} />}
+        side={
+          <>
+            <CustomerCard name={e.customer} href={`/customers/${e.customer_id}`} {...contacts} place={{ ...e, note: e.address_note }} map={env.geoapifyKey !== null} />
+            {e.note && <Panel title={t("jobs.note")}><p className="break-words whitespace-pre-line">{e.note}</p></Panel>}
+          </>
+        }
+        main={
+          <>
+            <div className="grid gap-4 print:hidden">
         {e.deleted_at && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warning p-4 text-warning-foreground">
             <p className="font-semibold">{t("estimates.deleted")}</p>
@@ -66,14 +78,16 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
           </div>
         )}
         {expired && !e.deleted_at && <p className="mb-4 rounded-xl bg-warning p-4 text-warning-foreground">{t("estimates.expired")}</p>}
-      </div>
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr] md:items-start print:block">
-        <div className="min-w-0"><DocumentView snapshot={e.snapshot} logo={e.logo} /></div>
-        <div className="grid gap-4 print:hidden">
+              <section className="grid gap-4 rounded-xl border bg-card p-4 md:grid-cols-[1fr_16rem] md:p-5">
+                <div className="min-w-0">
+                  {e.title && <p className="text-xl font-semibold break-words">{e.title}</p>}
+                  <p className="text-lg font-semibold tabular-nums">{low === high ? formatCents(low) : `${formatCents(low)} – ${formatCents(high)}`}</p>
+                  <p className="text-sm text-muted-foreground">{t("estimates.validUntil")}: {format.dateTime(new Date(`${e.valid_until}T00:00Z`), { dateStyle: "medium", timeZone: "UTC" })}</p>
+                </div>
+                {!e.deleted_at && <IssuerSelect of="estimates" id={id} issuer={e.issuer_id} issuers={names} canAdd={company.role === "owner"} />}
+              </section>
           {e.outcome !== "lost" && <LicenseWarning total={Math.max(...e.options.map((o) => o.total_cents))} license={e.snapshot.issuer.license} />}
-          {!e.deleted_at && <IssuerSelect of="estimates" id={id} issuer={e.issuer_id} issuers={names} canAdd={company.role === "owner"} />}
-          {canEdit && <ShowPanel of="estimates" id={id} shows={e.block_show} kinds={e.options.flatMap((o) => active(o.items, o.blocks_off).map((i) => i.kind))} snapshot={e.snapshot} />}
-          <Panel title={t("estimates.options")}>
+          <Panel id="options" title={t("estimates.options")}>
             <ul className="divide-y">
               {e.options.map((o, n) => (
                 <li key={o.id} className="grid gap-3 py-3 first:pt-0">
@@ -112,20 +126,27 @@ export default async function EstimatePage({ params }: PageProps<"/estimates/[id
               </div>
             )}
           </Panel>
+            </div>
+            <DocumentView snapshot={e.snapshot} logo={e.logo} />
+          </>
+        }
+        more={
+          <>
           {!e.deleted_at && !e.job && (
-            <Panel title={t("send.title")}>
+            <Panel id="send" title={t("send.title")}>
               <SendPanel kind="estimate" id={id} email={e.snapshot.customer.email} phone={e.snapshot.customer.phone} mailOn={env.mail !== null} />
             </Panel>
           )}
+          {canEdit && <ShowPanel of="estimates" id={id} shows={e.block_show} kinds={e.options.flatMap((o) => active(o.items, o.blocks_off).map((i) => i.kind))} snapshot={e.snapshot} />}
           <Versions kind="estimate" id={id} revisions={e.revisions} links={e.links} changed={e.changed} timezone={company.timezone} />
-          {e.note && <Panel title={t("jobs.note")}><p className="break-words whitespace-pre-line">{e.note}</p></Panel>}
           <Panel title={t("customers.history")}><HistoryList events={history} timezone={company.timezone} limit={HISTORY_LIMIT} /></Panel>
           <div className="flex flex-wrap gap-3">
             <Link href={`/estimates/new?copy=${id}`} className={buttonClass({ variant: "outline" })}><Copy aria-hidden />{t("estimates.copy")}</Link>
             {!e.deleted_at && <ConfirmAction label={t("common.delete")} title={t("estimates.deleteConfirm", { number: e.number })} hint={t("jobs.deleteHint")} fields={{ id, deleted: "true" }} action={setEstimateDeleted} />}
           </div>
-        </div>
-      </div>
+          </>
+        }
+      />
     </>
   );
 }

@@ -143,7 +143,7 @@ test("a technician sees the given job without its cost", async ({ page, browser 
   await addCustomer(page, { name: "Глеб", phone: "3105550123", street: "5 Test Ct" });
   await page.getByRole("link", { name: "Новая работа" }).click();
   const row = await addTyped(page, "Работы", "Install fan", "300");
-  await row.getByText("Описание, себестоимость, подпункты").click();
+  await row.getByText("Себестоимость, единица, подпункты").click();
   await row.getByLabel("Себестоимость, $").fill("123.45");
   await page.getByRole("checkbox", { name: "Тимур" }).check();
   await save(page);

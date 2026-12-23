@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, Pencil, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Copy, Pencil, Plus, X } from "lucide-react";
 import { useFieldArray, useWatch, type FieldPath, type UseFormReturn } from "react-hook-form";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -19,14 +19,17 @@ import { readLine } from "./read-form";
 export type JobForm = UseFormReturn<JobInput, unknown, JobData>;
 
 /** One line of a block: reads like a document, opens for editing with a tap. `listed` is the same item in the price list: undefined for a line that is not there. */
-export function ItemRow({ form, option, index, startOpen, listed, showTax, onRemove }: {
+export function ItemRow({ form, option, index, startOpen, full, listed, showTax, onCopy, onRemove }: {
   form: JobForm;
   option: number;
   index: number;
   /** Just added: the rest is to be typed. */
   startOpen: boolean;
+  /** Every line stands open. */
+  full: boolean;
   listed: Listed[string] | undefined;
   showTax: boolean;
+  onCopy: () => void;
   onRemove: () => void;
 }) {
   const t = useTranslations("jobs");
@@ -36,7 +39,7 @@ export function ItemRow({ form, option, index, startOpen, listed, showTax, onRem
   const common = useTranslations("common");
   const { register, control, setValue } = form;
   const blocks = useTranslations("blocks");
-  const [opened, setOpened] = useState(startOpen);
+  const [opened, setOpened] = useState(startOpen || full);
   const base = `options.${option}.items.${index}` as const;
   const item = useWatch({ control, name: base });
   const children = useFieldArray({ control, name: `${base}.children`, keyName: "key" });
@@ -115,22 +118,23 @@ export function ItemRow({ form, option, index, startOpen, listed, showTax, onRem
 
   return (
     <li className="grid gap-3 bg-muted/40 p-3">
-      <div className="flex items-end gap-2">
-        {text(`${base}.name`, t("itemName"), { className: "min-w-0 flex-1" })}
-        <Button type="button" variant="ghost" size="icon" aria-label={`${common("clear")}: ${item.name}`} onClick={onRemove}>
-          <X aria-hidden />
-        </Button>
-      </div>
-      {!byChildren && !warranty && (
-        <div className="grid grid-cols-[4.5rem_1fr_auto] items-start gap-3">
-          {text(`${base}.quantity`, t("quantity"), { inputMode: "decimal" })}
-          {text(`${base}.price`, t("price"), { inputMode: "decimal" })}
-          <p className="grid gap-1.5 text-right">
-            <span className="text-sm leading-none font-medium">{t("lineTotal")}</span>
-            <span className="grid h-11 content-center font-semibold tabular-nums">{formatCents(lineTotal(line))}</span>
-          </p>
+      <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-3 gap-y-3", !byChildren && !warranty && "lg:grid-cols-[minmax(0,1fr)_4.5rem_7rem_auto_auto]")}>
+        {text(`${base}.name`, t("itemName"))}
+        <div className="flex lg:order-last">
+          <Button type="button" variant="ghost" size="icon" aria-label={`${common("copy")}: ${item.name}`} onClick={onCopy}><Copy aria-hidden /></Button>
+          <Button type="button" variant="ghost" size="icon" aria-label={`${common("clear")}: ${item.name}`} onClick={onRemove}><X aria-hidden /></Button>
         </div>
-      )}
+        {!byChildren && !warranty && (
+          <div className="col-span-2 grid grid-cols-[4.5rem_1fr_auto] items-end gap-3 lg:contents">
+            {text(`${base}.quantity`, t("quantity"), { inputMode: "decimal" })}
+            {text(`${base}.price`, t("price"), { inputMode: "decimal" })}
+            <p className="grid gap-1.5 text-right">
+              <span className="text-sm leading-none font-medium">{t("lineTotal")}</span>
+              <span className="grid h-11 content-center font-semibold tabular-nums">{formatCents(lineTotal(line))}</span>
+            </p>
+          </div>
+        )}
+      </div>
       {warranty && (
         <>
           <div className="grid grid-cols-2 items-start gap-3">
@@ -186,15 +190,17 @@ export function ItemRow({ form, option, index, startOpen, listed, showTax, onRem
         </div>
       )}
       {showTax && !byChildren && tax(`${base}.taxable`)}
+      {!warranty && (
+        <Field id={`items-${index}-description`} label={price("description")}>
+          <Textarea id={`items-${index}-description`} className="min-h-24" placeholder={t("descriptionHint")} {...register(`${base}.description`)} />
+        </Field>
+      )}
       {!warranty && <details className="group" open={children.fields.length > 0 || undefined}>
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
           {t("details")}
         </summary>
         <div className="grid gap-3 pt-1">
-          <Field id={`items-${index}-description`} label={price("description")}>
-            <Textarea id={`items-${index}-description`} {...register(`${base}.description`)} />
-          </Field>
           <div className="grid grid-cols-2 gap-3">
             {!bought && text(`${base}.cost`, price("cost"), { inputMode: "decimal" })}
             {text(`${base}.unit`, price("unit"))}
@@ -230,7 +236,7 @@ export function ItemRow({ form, option, index, startOpen, listed, showTax, onRem
           {formatCents(lineTotal(line))}
         </p>
       )}
-      <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setOpened(false)}><Check aria-hidden />{blocks("close")}</Button>
+      {!full && <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setOpened(false)}><Check aria-hidden />{blocks("close")}</Button>}
     </li>
   );
 }

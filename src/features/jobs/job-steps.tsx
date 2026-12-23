@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, type ComponentProps } from "react";
+import { useFormStatus } from "react-dom";
 import { useTranslations } from "next-intl";
-import { ChevronDown, Undo2 } from "lucide-react";
+import { CalendarClock, ChevronDown, CircleCheckBig, HandCoins, PackageCheck, Receipt, Truck, Undo2, Wrench } from "lucide-react";
 import { Field } from "@/components/field";
 import { FormMessage } from "@/components/form-message";
+import { Step, StepFace, StepPlace, StepRow, stepBox } from "@/components/steps";
 import { SubmitButton } from "@/components/submit-button";
-import { buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { JobStatus, WorkMode } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -16,8 +16,13 @@ import { setJobStatus } from "@/server/job-actions";
 
 const order: JobStatus[] = ["unscheduled", "scheduled", "on_my_way", "in_progress", "completed"];
 
+function StepButton(props: ComponentProps<"button">) {
+  const { pending } = useFormStatus();
+  return <button type="submit" {...props} disabled={pending || props.disabled} className={cn(stepBox, "enabled:cursor-pointer", pending && "opacity-60")} />;
+}
+
 /** Big buttons of the steps with the time each was done. Steps may be skipped. */
-export function JobSteps({ id, status, mode, times, canPlan, now }: {
+export function JobSteps({ id, status, mode, times, canPlan, now, invoice }: {
   id: string;
   status: JobStatus;
   mode: WorkMode;
@@ -26,35 +31,45 @@ export function JobSteps({ id, status, mode, times, canPlan, now }: {
   canPlan: boolean;
   /** Local time of the company, the latest one allowed. */
   now: string;
+  /** The two steps about money; null for a technician. */
+  invoice: { made: { id: string; number: number } | null; paid: boolean } | null;
 }) {
   const t = useTranslations("jobs");
+  const steps = useTranslations("steps");
   const [state, action] = useActionState(setJobStatus, {});
   const reached = order.indexOf(status);
   const closed = status === "completed" || status === "canceled";
   const name = (step: (typeof jobSteps)[number]) => t(`step_${step === "on_my_way" && mode === "shop" ? "received" : step}`);
   const next = jobSteps.find((step) => order.indexOf(step) > reached);
-  const tile = "h-auto min-h-16 w-full flex-col gap-0.5 px-1 whitespace-normal";
-  const time = (value: string | null) => value && <span className="text-xs font-normal opacity-90">{value}</span>;
+  const icons = { on_my_way: mode === "shop" ? PackageCheck : Truck, in_progress: Wrench, completed: CircleCheckBig };
+  const done = status === "completed";
   return (
     <div className="grid gap-3">
-      <div className={cn("grid grid-cols-3 gap-2", canPlan && "grid-cols-2 sm:grid-cols-4")}>
+      <StepRow label={t("steps")}>
         {canPlan && (
-          <Link href={`/jobs/${id}/edit`} aria-disabled={closed} className={buttonClass({ variant: "outline", className: cn(tile, closed && "pointer-events-none opacity-50") })}>
-            {t("step_schedule")}
-            {time(times.scheduled)}
-          </Link>
+          <Step icon={CalendarClock} name={t("visit")} note={times.scheduled ?? undefined} state={times.scheduled || reached > 1 ? "done" : closed ? "todo" : "next"} href={closed ? undefined : `/jobs/${id}/edit`} />
         )}
-        {jobSteps.map((step) => (
-          <form key={step} action={action}>
-            <input type="hidden" name="id" value={id} />
-            <input type="hidden" name="step" value={step} />
-            <SubmitButton variant={step === next && !closed ? "default" : "outline"} className={tile} disabled={closed || order.indexOf(step) <= reached}>
-              {name(step)}
-              {time(times[step])}
-            </SubmitButton>
-          </form>
-        ))}
-      </div>
+        {jobSteps.map((step) => {
+          const past = order.indexOf(step) <= reached;
+          return (
+            <StepPlace key={step}>
+              <form action={action}>
+                <input type="hidden" name="id" value={id} />
+                <input type="hidden" name="step" value={step} />
+                <StepButton disabled={closed || past}>
+                  <StepFace icon={icons[step]} name={name(step)} note={times[step] ?? undefined} state={past && status !== "canceled" ? "done" : step === next && !closed ? "next" : "todo"} />
+                </StepButton>
+              </form>
+            </StepPlace>
+          );
+        })}
+        {invoice && (
+          <>
+            <Step icon={Receipt} name={steps("invoice")} note={invoice.made ? `№${invoice.made.number}` : undefined} state={invoice.made ? "done" : done ? "next" : "todo"} href={invoice.made ? `/invoices/${invoice.made.id}` : "#money"} />
+            <Step icon={HandCoins} name={steps(invoice.paid ? "paid" : "pay")} state={invoice.paid ? "done" : invoice.made ? "next" : "todo"} href="#money" />
+          </>
+        )}
+      </StepRow>
       <FormMessage state={state} />
       {!closed && (
         <details className="group">

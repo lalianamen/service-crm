@@ -1,14 +1,15 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export function Panel({ title, action, className, children }: {
+export function Panel({ id, title, action, className, children }: {
+  id?: string;
   title?: ReactNode;
   action?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <section className={cn("rounded-xl border bg-card p-4 md:p-5", className)}>
+    <section id={id} className={cn("rounded-xl border bg-card p-4 md:p-5", className)}>
       {(title || action) && (
         <div className="mb-3 flex min-h-9 items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">{title}</h2>

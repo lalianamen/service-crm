@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronDown, Plus } from "lucide-react";
+import { BookOpen, ChevronDown, List, Plus, Text } from "lucide-react";
 import { useFieldArray, useWatch } from "react-hook-form";
 import { Field } from "@/components/field";
 import { Button } from "@/components/ui/button";
@@ -30,8 +31,15 @@ const listedItem = (kind: ItemKind, item: PriceSuggestion) => newItem(kind, {
   cost: centsToInput(item.cost_cents), supplier: item.suppliers[0]?.supplier ?? "", taxable: item.taxable, price_item_id: item.id,
 });
 
+const wide = "(min-width: 64rem)";
+const watchWidth = (changed: () => void) => {
+  const query = window.matchMedia(wide);
+  query.addEventListener("change", changed);
+  return () => query.removeEventListener("change", changed);
+};
+
 /** The blocks of one option with its own total: labor, equipment, materials, warranty. A job has one option only. */
-export function OptionBlocks({ form, option, prices, onPrices, templates, assistant, planned, ready, onDraft }: {
+export function OptionBlocks({ form, option, prices, onPrices, templates, assistant, planned, ready, onDraft, head }: {
   form: JobForm;
   option: number;
   /** Prices in the price list now, for the lines that came from it. */
@@ -41,6 +49,8 @@ export function OptionBlocks({ form, option, prices, onPrices, templates, assist
   assistant: boolean;
   planned: boolean;
   ready: boolean;
+  /** The title of the document, between the assistant and the lines. */
+  head: ReactNode;
   onDraft: (draft: AssistantDraft) => void;
 }) {
   const t = useTranslations();
@@ -51,6 +61,10 @@ export function OptionBlocks({ form, option, prices, onPrices, templates, assist
   // the block where a new position is being chosen, and the line added last: it opens for editing
   const [adding, setAdding] = useState<ItemKind>();
   const [fresh, setFresh] = useState<number>();
+  // all the lines open with their descriptions on a computer, one short row for each on a phone; the person may turn it over
+  const roomy = useSyncExternalStore(watchWidth, () => window.matchMedia(wide).matches, () => false);
+  const [chosenView, setChosenView] = useState<boolean>();
+  const full = chosenView ?? roomy;
   const totals = readTotals(value);
   const showTax = value.tax_rate.trim() !== "" && value.tax_rate.trim() !== "0";
   const errors = form.formState.errors.options?.[option];
@@ -70,7 +84,7 @@ export function OptionBlocks({ form, option, prices, onPrices, templates, assist
   const addDraft = (draft: AssistantDraft) => {
     onPrices(Object.fromEntries(draft.items.flatMap(({ listed: x }) => (x ? [[x.id, x]] : []))));
     append(draft.items.map(({ kind, listed: x, name, description, quantity }) => ({
-      ...(x ? listedItem(kind, x) : newItem(kind, { name, description })), quantity: String(quantity ?? 1),
+      ...(x ? listedItem(kind, x) : newItem(kind, { name })), description: x?.description || description, quantity: String(quantity ?? 1),
     })));
     onDraft(draft);
   };
@@ -86,8 +100,23 @@ export function OptionBlocks({ form, option, prices, onPrices, templates, assist
   );
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-4">
       {assistant && ready && <AssistantPanel planned={planned} onAdd={addDraft} />}
+      {head}
+      <section className="grid gap-3 rounded-xl border bg-card p-3 md:p-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h2 className="mr-auto text-lg font-semibold">{t("jobs.items")}</h2>
+        <Link href="/price-book" target="_blank" className="inline-flex min-h-11 items-center gap-2 text-primary underline-offset-4 hover:underline"><BookOpen className="size-5" aria-hidden />{t("nav.priceBook")}</Link>
+        <div role="group" aria-label={t("blocks.view")} className="flex rounded-lg border p-0.5">
+          {([[false, List, "viewShort"], [true, Text, "viewFull"]] as const).map(([value, Icon, name]) => (
+            <button key={name} type="button" aria-pressed={full === value} aria-label={t(`blocks.${name}`)} title={t(`blocks.${name}`)}
+              onClick={() => { setFresh(undefined); setChosenView(value); }}
+              className="grid size-11 place-items-center rounded-md text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-secondary aria-pressed:text-secondary-foreground">
+              <Icon className="size-5" aria-hidden />
+            </button>
+          ))}
+        </div>
+      </div>
       {templates.length > 0 && (
         <Field id="template" label={t("templates.use")}>
           <NativeSelect
@@ -139,13 +168,19 @@ export function OptionBlocks({ form, option, prices, onPrices, templates, assist
                     {items.fields.map((field, i) =>
                       field.kind === kind && (
                         <ItemRow
-                          key={field.key}
+                          key={`${field.key}:${full}`}
+                          full={full}
                           form={form}
                           option={option}
                           index={i}
                           startOpen={i === fresh}
                           listed={field.price_item_id ? prices[field.price_item_id] : undefined}
                           showTax={showTax}
+                          onCopy={() => {
+                            const { children, ...line } = getValues(`${base}.items.${i}`);
+                            setFresh(undefined);
+                            items.insert(i + 1, { ...line, id: null, children: children.map((c) => ({ ...c, id: null })) }, { shouldFocus: false });
+                          }}
                           onRemove={() => {
                             setFresh(undefined);
                             items.remove(i);
@@ -224,6 +259,7 @@ export function OptionBlocks({ form, option, prices, onPrices, templates, assist
         <dt className="text-xl font-semibold">{t("jobs.total")}</dt>
         <dd className="text-right text-xl font-semibold">{formatCents(totals.total)}</dd>
       </dl>
+      </section>
     </div>
   );
 }

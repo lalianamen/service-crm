@@ -19,7 +19,7 @@ export async function MoneyPanel({ job, money, today, canChange, showInvoice }: 
   const day = (iso: string) => format.dateTime(new Date(`${iso}T00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
   const summary = "flex min-h-11 cursor-pointer items-center gap-2 text-primary outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
-    <Panel title={t("title")} action={<PayBadge status={money.status} />}>
+    <Panel id="money" title={t("title")} action={<PayBadge status={money.status} />}>
       <div className="grid gap-4">
         {/* an invoice that is there already is one step further in the stages on top */}
         {showInvoice && !money.invoice && canChange && (

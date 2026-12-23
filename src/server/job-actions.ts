@@ -158,7 +158,7 @@ export type AssetOption = { id: string; name: string; model: string };
 export type Place = { street: string; unit: string; city: string; state: string; zip: string; note: string; is_office: boolean };
 
 /** Places to choose from for a job: addresses of the customer, then places of their earlier jobs. */
-export async function customerPlaces(customerId: string): Promise<{ type: "homeowner" | "business"; places: Place[]; assets: AssetOption[] }> {
+export async function customerPlaces(customerId: string): Promise<{ type: "homeowner" | "business"; places: Place[]; assets: AssetOption[]; phones: string[]; email: string }> {
   const { db, company } = await requireCompany(MANAGERS);
   const id = z.uuid().parse(customerId);
   return db(async (q) => {
@@ -196,7 +196,12 @@ export async function customerPlaces(customerId: string): Promise<{ type: "homeo
       .where("deleted_at", "is", null)
       .orderBy("created_at")
       .execute();
-    return { type: customer.type, places: [...places.values()].slice(0, 12), assets };
+    const contacts = await q.selectFrom("customer_contacts").select(["type", "value"]).where("company_id", "=", company.id).where("customer_id", "=", id)
+      .where("deleted_at", "is", null).orderBy("is_primary", "desc").orderBy("created_at").execute();
+    return {
+      phones: contacts.filter((c) => c.type === "phone").map((c) => c.value), email: contacts.find((c) => c.type === "email")?.value ?? "",
+      type: customer.type, places: [...places.values()].slice(0, 12), assets,
+    };
   });
 }
 

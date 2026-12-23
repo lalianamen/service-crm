@@ -11,7 +11,7 @@ export type Issuers = { id: string; name: string }[];
 export function IssuerSelect({ of, id, issuer, issuers, canAdd }: { of: "estimates" | "invoices"; id: string; issuer: string; issuers: Issuers; canAdd: boolean }) {
   const t = useTranslations();
   return (
-    <form action={setIssuer} className="grid gap-2 rounded-xl border bg-card p-4">
+    <form action={setIssuer} className="grid content-start gap-2">
       <input type="hidden" name="of" value={of} />
       <input type="hidden" name="id" value={id} />
       <label htmlFor="issuer_id" className="font-semibold">{t("invoices.issuer")}</label>

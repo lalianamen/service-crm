@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ChevronDown, Copy, Plus, X } from "lucide-react";
+import { ChevronDown, Copy, Pencil, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { AddressCredit } from "@/components/address-credit";
 import { Field } from "@/components/field";
@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatCents } from "@/domain/money";
 import { cn } from "@/lib/utils";
 import { CancelLink } from "@/features/shell/back-link";
+import { ContactList, type Contacts } from "@/features/documents/customer-card";
+import { PlaceMap } from "@/features/documents/place-map";
 import { StreetField } from "@/features/customers/street-field";
 import { emptyOption, jobSchema, type JobData, type JobInput, type OptionInput } from "@/schemas/job";
 import { paymentMethods } from "@/schemas/document";
@@ -66,14 +68,6 @@ export type JobFormProps = {
   backTo?: string;
 };
 
-/** A part of the document that is filled once for all the options. */
-const Part = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section>
-    <h2 className="mb-2 font-semibold">{title}</h2>
-    {children}
-  </section>
-);
-
 export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, assistant, templates, words, callbackNumber, draftKey, estimate, issuers = [], startOption = 0, backTo }: JobFormProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -81,6 +75,9 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   const [name, setName] = useState(customerName);
   const [prices, setPrices] = useState(listed);
   const [places, setPlaces] = useState<Place[]>([]);
+  const [contacts, setContacts] = useState<Contacts>();
+  // an address that is there already reads as a line, until somebody wants to change it
+  const [placeOpen, setPlaceOpen] = useState(!initial.place.street || !(initial.place.city || initial.place.zip));
   const [assets, setAssets] = useState<AssetOption[]>([]);
   const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
   const [error, setError] = useState<ErrorCode>();
@@ -168,6 +165,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       .then((found) => {
         if (stale) return;
         setPlaces(found.places);
+        setContacts({ phones: found.phones, email: found.email });
         setAssets(found.assets);
         const sites = found.places.filter((p) => !p.is_office);
         if (found.type === "homeowner" && sites.length === 1 && !job && !estimate?.id && !getValues("place.street")) fillPlace(sites[0]);
@@ -184,6 +182,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
 
   const choose = (customer: { id: string; name: string } | null) => {
     setPlaces([]);
+    setContacts(undefined);
+    setPlaceOpen(true);
     setAssets([]);
     setValue("asset_id", null);
     setValue("new_asset", null);
@@ -261,6 +261,24 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   const optionBroken = (n: number) => Boolean(formState.errors.options?.[n]);
   const sameplace = (p: Place) => p.street === place.street && p.unit === place.unit && p.zip === place.zip;
 
+  const placeShut = !placeOpen && place.street !== "" && !formState.errors.place;
+  const address = place.street.trim() && (place.city.trim() || place.zip.trim()) ? `${place.street.trim()}, ${place.city.trim()}, ${place.state.trim()} ${place.zip.trim()}` : "";
+  const header = (
+    <section className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2 md:p-5">
+      <div className="sm:col-span-2">
+        {input("title", t("jobs.titleField"), { hint: t("jobs.titleHint"), placeholder: t("jobs.titleExample"), inputClass: "h-12 text-lg font-semibold" })}
+      </div>
+      {estimate && issuers.length > 1 && (
+        <Field id="issuer" label={t("invoices.issuer")}>
+          <NativeSelect id="issuer" className="w-full" {...register("estimate.issuer_id")}>
+            {issuers.map((i) => <Option key={i.id} value={i.id}>{i.name}</Option>)}
+          </NativeSelect>
+        </Field>
+      )}
+      {estimate && input("estimate.valid_until", t("estimates.validUntil"), { type: "date" })}
+    </section>
+  );
+
   // a new form keeps its draft on the device, so leaving it loses nothing
   return (
     <form onSubmit={save(false)} data-dirty={!draftKey && !leaving && formState.isDirty} noValidate className="grid gap-4">
@@ -273,18 +291,14 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
 
       {callbackNumber && <p className="rounded-xl bg-secondary p-4 text-secondary-foreground">{t("jobs.callbackNote", { number: callbackNumber })}</p>}
 
-      <section className="grid gap-5 rounded-xl border bg-card p-3 md:p-5">
-      {estimate && issuers.length > 1 && (
-        <Field id="issuer" label={t("invoices.issuer")}>
-          <NativeSelect id="issuer" className="w-full" {...register("estimate.issuer_id")}>
-            {issuers.map((i) => <Option key={i.id} value={i.id}>{i.name}</Option>)}
-          </NativeSelect>
-        </Field>
-      )}
-      {input("title", t("jobs.titleField"), { hint: t("jobs.titleHint"), placeholder: t("jobs.titleExample"), inputClass: "h-12 text-lg font-semibold" })}
-      <Part title={t("jobs.customer")}>
+      <div data-wide className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+      <div className="grid min-w-0 gap-4">
+      <Panel title={t("jobs.customer")}>
         {customerId ? (
-          <ChosenCustomer id={customerId} name={name} onChange={() => choose(null)} />
+          <div className="grid gap-3">
+            <ChosenCustomer id={customerId} name={name} onChange={() => choose(null)} />
+            {contacts && <ContactList {...contacts} />}
+          </div>
         ) : newCustomer ? (
           <div className="grid gap-4">
             <ChosenCustomer id={null} name="" onChange={() => choose(null)} />
@@ -323,10 +337,22 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             <Button type="button" variant="outline" className="text-foreground" disabled={busy} onClick={save(true)}>{t("jobs.dupNew")}</Button>
           </div>
         )}
-      </Part>
+      </Panel>
 
       {mode === "field" && (
-        <Part title={t("jobs.place")}>
+        <Panel title={t("jobs.place")}>
+          {address && addressSearch && <div className="mb-4"><PlaceMap address={address} wait={1200} /></div>}
+          {placeShut ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 break-words">
+                {[place.street, place.unit].filter(Boolean).join(", ")}
+                <span className="block">{[place.city, [place.state, place.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")}</span>
+                {place.note && <span className="block text-sm text-muted-foreground">{place.note}</span>}
+              </p>
+              <Button type="button" variant="ghost" size="icon" aria-label={t("jobs.changePlace")} onClick={() => setPlaceOpen(true)}><Pencil aria-hidden /></Button>
+            </div>
+          ) : (
+          <>
           <p className="mb-3 text-sm text-muted-foreground">{t("jobs.placeHint")}</p>
           {places.length > 0 && (
             <ul className="mb-4 divide-y overflow-hidden rounded-lg border">
@@ -362,8 +388,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             )}
             {place.street && (
               <>
-                {input("place.unit", t("customerForm.unit"), { className: "col-span-6 sm:col-span-2" })}
-                {input("place.city", t("customerForm.city"), { className: "col-span-6 sm:col-span-4" })}
+                {input("place.unit", t("customerForm.unit"), { className: "col-span-6 sm:col-span-2 lg:col-span-6" })}
+                {input("place.city", t("customerForm.city"), { className: "col-span-6 sm:col-span-4 lg:col-span-6" })}
                 {input("place.state", t("customerForm.state"), { className: "col-span-2" })}
                 {input("place.zip", t("customerForm.zip"), { className: "col-span-4", inputMode: "numeric" })}
                 {input("place.note", t("customerForm.note"), { className: "col-span-6", placeholder: t("customerForm.noteHint") })}
@@ -371,11 +397,47 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
             )}
           </div>
           {addressSearch && <AddressCredit />}
-        </Part>
+          </>
+          )}
+        </Panel>
       )}
 
+      {hasCustomer && !estimate && (
+        <Panel title={t("assets.one")}>
+          <div className="grid gap-4">
+            <Field id="asset" label={t("assets.choose")} hint={t("assets.hint")}>
+              <NativeSelect
+                id="asset"
+                className="w-full"
+                value={newAsset ? "new" : (assetId ?? "")}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setValue("new_asset", value === "new" ? { name: "", model: "", serial: "", year: "", plate: "" } : null, { shouldDirty: true });
+                  setValue("asset_id", value && value !== "new" ? value : null, { shouldDirty: true });
+                }}
+              >
+                <Option value="">{t("assets.none")}</Option>
+                {assets.map((a) => <Option key={a.id} value={a.id}>{[a.name, a.model].filter(Boolean).join(", ")}</Option>)}
+                <Option value="new">{t("assets.new")}</Option>
+              </NativeSelect>
+            </Field>
+            {newAsset && (
+              <div className="grid grid-cols-2 gap-3">
+                {input("new_asset.name", t("assets.name"), { className: "col-span-2", placeholder: t("assets.nameHint") })}
+                {input("new_asset.model", t("assets.model"))}
+                {input("new_asset.year", t("assets.year"), { inputMode: "numeric" })}
+                {input("new_asset.serial", t("assets.serial"))}
+                {input("new_asset.plate", t("assets.plate"))}
+              </div>
+            )}
+          </div>
+        </Panel>
+      )}
+
+      </div>
+      <div className="grid min-w-0 gap-4">
       {estimate && (
-        <div className="grid gap-3 border-t pt-4">
+        <div className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2">
             {options.fields.length > 1 && (
               <div role="tablist" aria-label={t("blocks.options")} className="flex min-w-0 flex-wrap gap-2">
@@ -417,51 +479,18 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           onPrices={(more) => setPrices((all) => ({ ...all, ...more }))}
           templates={templates}
           assistant={assistant}
+          head={header}
           planned={Boolean(estimate)}
           ready={ready}
           onDraft={takeDraft}
         />
       </div>
-      </section>
 
       <datalist id="suppliers">{words.suppliers.map((x) => <option key={x} value={x} />)}</datalist>
-
-      {hasCustomer && !estimate && (
-        <Panel title={t("assets.one")}>
-          <div className="grid gap-4">
-            <Field id="asset" label={t("assets.choose")} hint={t("assets.hint")}>
-              <NativeSelect
-                id="asset"
-                className="w-full"
-                value={newAsset ? "new" : (assetId ?? "")}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setValue("new_asset", value === "new" ? { name: "", model: "", serial: "", year: "", plate: "" } : null, { shouldDirty: true });
-                  setValue("asset_id", value && value !== "new" ? value : null, { shouldDirty: true });
-                }}
-              >
-                <Option value="">{t("assets.none")}</Option>
-                {assets.map((a) => <Option key={a.id} value={a.id}>{[a.name, a.model].filter(Boolean).join(", ")}</Option>)}
-                <Option value="new">{t("assets.new")}</Option>
-              </NativeSelect>
-            </Field>
-            {newAsset && (
-              <div className="grid grid-cols-2 gap-3">
-                {input("new_asset.name", t("assets.name"), { className: "col-span-2", placeholder: t("assets.nameHint") })}
-                {input("new_asset.model", t("assets.model"))}
-                {input("new_asset.year", t("assets.year"), { inputMode: "numeric" })}
-                {input("new_asset.serial", t("assets.serial"))}
-                {input("new_asset.plate", t("assets.plate"))}
-              </div>
-            )}
-          </div>
-        </Panel>
-      )}
 
       {estimate ? (
         <Panel title={t("estimates.forCustomer")}>
           <div className="grid gap-4 sm:grid-cols-2">
-            {input("estimate.valid_until", t("estimates.validUntil"), { type: "date" })}
             <Field id="message" label={t("estimates.message")} hint={t("estimates.messageHint")} className="sm:col-span-2">
               <Textarea id="message" {...register("estimate.message")} />
             </Field>
@@ -539,9 +568,11 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
 
       {error && <FormMessage state={{ error }} />}
       {failed && <p role="alert" className="text-destructive">{t("customerForm.fixErrors")}</p>}
-      <div className="flex gap-3">
+      <div className="flex gap-3 lg:sticky lg:bottom-0 lg:-mx-2 lg:rounded-t-xl lg:border lg:border-b-0 lg:bg-card lg:p-3">
         <Button type="submit" size="lg" disabled={busy} className="flex-1 md:flex-none">{busy ? t("common.saving") : t("common.save")}</Button>
         <CancelLink>{t("common.cancel")}</CancelLink>
+      </div>
+      </div>
       </div>
     </form>
   );

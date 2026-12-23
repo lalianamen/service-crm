@@ -21,6 +21,7 @@ test("leaving a form asks only when something typed would be lost", async ({ pag
   await expect(page).toHaveURL(customer);
 
   await page.goto(`${customer}/edit`);
+  await page.waitForLoadState("networkidle");
   await name.fill("Анна Другая");
   await back.click();
   await question.getByRole("button", { name: "Остаться" }).click();

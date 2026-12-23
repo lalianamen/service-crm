@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             </>
           )}
         </header>
-        <main id="content" className="mx-auto w-full max-w-5xl px-4 pt-4 pb-28 md:px-6 md:pt-6 md:pb-[calc(3rem+var(--host-badge))]">
+        <main id="content" className="mx-auto w-full max-w-5xl has-data-wide:max-w-6xl px-4 pt-4 pb-28 md:px-6 md:pt-6 md:pb-[calc(3rem+var(--host-badge))]">
           {children}
         </main>
       </div>

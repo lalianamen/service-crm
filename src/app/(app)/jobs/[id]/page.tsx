@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Copy, ListChecks, MapPin, MessageSquare, Pencil, Phone, RotateCcw } from "lucide-react";
+import { Copy, ListChecks, Pencil, RotateCcw } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PageHeader, Panel } from "@/components/panel";
+import { RecordLayout } from "@/components/record-layout";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { active, isBought } from "@/domain/blocks";
 import { formatCents, lineTotal } from "@/domain/money";
 import { LicenseWarning } from "@/features/documents/license-warning";
-import { Stages } from "@/features/documents/stages";
+import { CustomerCard } from "@/features/documents/customer-card";
 import { MoneyPanel } from "@/features/documents/money-panel";
 import { HistoryList } from "@/features/customers/history-list";
 import { JobFiles } from "@/features/jobs/job-files";
@@ -17,11 +18,10 @@ import { JobSteps } from "@/features/jobs/job-steps";
 import { NameForm } from "@/features/jobs/name-form";
 import { StatusBadge } from "@/features/jobs/status-badge";
 import { env } from "@/lib/env";
-import { formatPhone, phoneHref } from "@/lib/phone";
 import { toLocalInput } from "@/lib/time";
 import { itemKinds } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "@/server/context";
-import { getHistory } from "@/server/customers";
+import { getContacts, getHistory } from "@/server/customers";
 import { cancelJob, setJobDeleted } from "@/server/job-actions";
 import { getJobFiles } from "@/server/files";
 import { getJobMoney, todayIn } from "@/server/invoices";
@@ -34,8 +34,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   const { id } = await params;
   const { company } = await requireCompany();
   const manager = MANAGERS.includes(company.role);
-  const [job, history, files, returns, money, t, format] = await Promise.all([
-    getJob(id),
+  const job = await getJob(id);
+  const [contacts, history, files, returns, money, t, format] = await Promise.all([
+    manager ? getContacts(job.customer_id) : null,
     manager ? getHistory({ type: "job", id }, HISTORY_LIMIT) : null,
     getJobFiles(id),
     manager ? listJobs({ callbackOf: id }) : null,
@@ -45,10 +46,8 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   ]);
   const time = (iso: string | null) =>
     iso && format.dateTime(new Date(iso), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: company.timezone });
-  const cityLine = [job.city, [job.state, job.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const { totals } = job;
   const counted = active(job.items, job.blocks_off);
-  const iconLink = buttonClass({ variant: "secondary", size: "icon" });
   return (
     <>
       <PageHeader
@@ -62,14 +61,60 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           )
         }
       />
-      {manager && <Stages at="job" estimate={job.estimate} job={job} invoice={money?.invoice ?? null} />}
-      <div className="grid gap-4">
+      <RecordLayout
+        steps={!job.deleted_at && (
+          <Panel title={t("jobs.steps")}>
+            <JobSteps
+              key={job.updated_at}
+              id={job.id}
+              status={job.status}
+              mode={job.work_mode}
+              canPlan={manager}
+              now={toLocalInput(new Date(), company.timezone)}
+              invoice={manager ? { made: money?.invoice ?? null, paid: money?.status === "paid" } : null}
+              times={{
+                scheduled: time(job.scheduled_start),
+                on_my_way: time(job.on_my_way_at),
+                in_progress: time(job.started_at),
+                completed: time(job.completed_at),
+              }}
+            />
+          </Panel>
+        )}
+        side={
+          <>
+            <CustomerCard
+              name={job.customer.name}
+              href={manager ? `/customers/${job.customer_id}` : null}
+              phones={job.customer.phones}
+              email={contacts?.email ?? ""}
+              place={job.work_mode === "field" ? { ...job, note: job.address_note } : null}
+              noPlace={job.work_mode === "field" ? t("jobs.noPlace") : t("workModes.shop")}
+              map={env.geoapifyKey !== null}
+            />
+            {job.asset && (
+              <Panel title={t("assets.one")}>
+                <p className="font-medium break-words">{[job.asset.name, job.asset.model, job.asset.year].filter(Boolean).join(", ")}</p>
+                {job.asset.serial && <p className="text-sm break-words text-muted-foreground">{t("assets.serial")}: {job.asset.serial}</p>}
+                {job.asset.plate && <p className="text-sm text-muted-foreground">{t("assets.plate")}: {job.asset.plate}</p>}
+              </Panel>
+            )}
+            {job.note && (
+              <Panel title={t("jobs.note")}>
+                <p className="break-words whitespace-pre-line">{job.note}</p>
+              </Panel>
+            )}
+          </>
+        }
+        main={
+          <>
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           {t("jobs.number", { number: job.number })}
           <StatusBadge status={job.status} mode={job.work_mode} />
           {job.callbackOf && <Badge variant="outline">{t("jobs.callback")}</Badge>}
           {job.job_type && <span>{job.job_type}</span>}
           {job.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
+          {job.estimate && <Link href={`/estimates/${job.estimate.id}`} className="text-primary underline underline-offset-4">{t("estimates.number", { number: job.estimate.number })}</Link>}
           {job.assignees.length > 0 && <span className="break-words">{job.assignees.map((a) => a.name).join(", ")}</span>}
         </p>
         {(job.callbackOf || Boolean(returns?.rows.length)) && (
@@ -96,25 +141,6 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           </div>
         )}
         {manager && job.status !== "completed" && job.status !== "canceled" && <LicenseWarning total={totals.total} license={company.license_number} />}
-        {!job.deleted_at && (
-          <Panel title={t("jobs.steps")}>
-            <JobSteps
-              key={job.updated_at}
-              id={job.id}
-              status={job.status}
-              mode={job.work_mode}
-              canPlan={manager}
-              now={toLocalInput(new Date(), company.timezone)}
-              times={{
-                scheduled: time(job.scheduled_start),
-                on_my_way: time(job.on_my_way_at),
-                in_progress: time(job.started_at),
-                completed: time(job.completed_at),
-              }}
-            />
-          </Panel>
-        )}
-        <div className="grid gap-4 md:grid-cols-[3fr_2fr] md:items-start">
           <Panel
             title={t("jobs.items")}
             action={
@@ -189,76 +215,21 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
               </div>
             )}
           </Panel>
-          <div className="grid gap-4">
-            {money && <MoneyPanel job={job.id} money={money} today={todayIn(company.timezone)} canChange={!job.deleted_at} showInvoice />}
-            <Panel title={t("jobs.customer")}>
-              {manager ? (
-                <Link href={`/customers/${job.customer_id}`} className="font-semibold break-words text-primary underline underline-offset-4">{job.customer.name}</Link>
-              ) : (
-                <p className="font-semibold break-words">{job.customer.name}</p>
-              )}
-              <ul className="mt-2 grid gap-2">
-                {job.customer.phones.map((phone) => (
-                  <li key={phone} className="flex items-center justify-between gap-3">
-                    {formatPhone(phone)}
-                    <span className="flex gap-2">
-                      <a href={phoneHref("sms", phone)} className={iconLink} aria-label={`${t("customers.sms")}: ${phone}`}><MessageSquare aria-hidden /></a>
-                      <a href={phoneHref("tel", phone)} className={buttonClass({ size: "icon" })} aria-label={`${t("customers.call")}: ${phone}`}><Phone aria-hidden /></a>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-            {job.work_mode === "field" ? (
-              <Panel title={t("jobs.place")}>
-                {job.street ? (
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="min-w-0 break-words">
-                      {[job.street, job.unit].filter(Boolean).join(", ")}
-                      {cityLine && <span className="block">{cityLine}</span>}
-                      {job.address_note && <span className="block text-sm text-muted-foreground">{job.address_note}</span>}
-                    </p>
-                    <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${job.street}, ${cityLine}`)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={iconLink}
-                      aria-label={`${t("customers.route")}: ${job.street}`}
-                    >
-                      <MapPin aria-hidden />
-                    </a>
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground">{t("jobs.noPlace")}</p>
-                )}
-              </Panel>
-            ) : (
-              <Panel title={t("jobs.workMode")}>{t("workModes.shop")}</Panel>
-            )}
-            {job.asset && (
-              <Panel title={t("assets.one")}>
-                <p className="font-medium break-words">{[job.asset.name, job.asset.model, job.asset.year].filter(Boolean).join(", ")}</p>
-                {job.asset.serial && <p className="text-sm break-words text-muted-foreground">{t("assets.serial")}: {job.asset.serial}</p>}
-                {job.asset.plate && <p className="text-sm text-muted-foreground">{t("assets.plate")}: {job.asset.plate}</p>}
-              </Panel>
-            )}
             {job.summary && (
               <Panel title={t("jobs.summary")}>
                 <p className="break-words whitespace-pre-line">{job.summary}</p>
               </Panel>
             )}
-            {job.note && (
-              <Panel title={t("jobs.note")}>
-                <p className="break-words whitespace-pre-line">{job.note}</p>
-              </Panel>
-            )}
-          </div>
-        </div>
+            {money && <MoneyPanel job={job.id} money={money} today={todayIn(company.timezone)} canChange={!job.deleted_at} showInvoice />}
         {env.files && (files.length > 0 || !job.deleted_at) && (
           <Panel title={t("files.title")}>
             <JobFiles jobId={job.id} files={files} canAdd={!job.deleted_at} />
           </Panel>
         )}
+          </>
+        }
+        more={
+          <>
         {manager && !job.deleted_at && (
           <Panel title={t("jobs.next")}>
             <div className="grid gap-4">
@@ -301,7 +272,9 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             />
           </div>
         )}
-      </div>
+          </>
+        }
+      />
     </>
   );
 }

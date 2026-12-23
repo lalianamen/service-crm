@@ -201,7 +201,8 @@
     "billsTo": "Bills go to",
     "office": "Office, for invoices",
     "owes": "Owes {sum}",
-    "search": "Name, phone or address"
+    "search": "Name, phone or address",
+    "map": "Map"
   },
   "customerForm": {
     "who": "Who",
@@ -727,7 +728,7 @@
     "priceDiffers": "The price list says {price}.",
     "updatePrice": "Update the price list",
     "willUpdate": "The price list will be updated",
-    "details": "Description, cost, sub-lines",
+    "details": "Cost, unit, sub-items",
     "children": "Sub-lines",
     "childHint": "When sub-lines have prices, they make up the total of the line.",
     "addChild": "Add a sub-line",
@@ -830,7 +831,9 @@
     "summaryHint": "In English. Goes on the invoice under the job title",
     "addTo_warranty": "Find or type a warranty",
     "titleExample": "Mini-Split Installation – New Construction",
-    "moreEstimate": "Internal note"
+    "moreEstimate": "Internal note",
+    "descriptionHint": "What is included, one thing on a line. The customer sees it",
+    "changePlace": "Change the address"
   },
   "files": {
     "title": "Photos and files",
@@ -970,7 +973,7 @@
     "emptyHint": "An invoice is made from the page of a job with one button.",
     "details": "Document details",
     "issuer": "From which company",
-    "issuerHint": "The name, logo, contacts, terms and thank-you text come from this company. The number stays, and versions sent before stay as they were.",
+    "issuerHint": "The name, logo and terms change. The number stays.",
     "date": "Invoice date",
     "due": "Due date",
     "itemsHint": "Items, discount and tax come from the job.",
@@ -1467,16 +1470,26 @@
     "partial": "The customer will see the total {total}, but prices only for {shown}. Under the items the document will say: “{note}”",
     "off": "off",
     "change": "Edit items",
-    "stages": "Stages of the document",
-    "estimate": "Estimate",
-    "job": "Job",
-    "invoice": "Invoice",
-    "notYet": "not yet",
     "choose": "The customer chose this option",
     "chooseOnly": "Customer agreed",
     "toJob": "Create a job",
     "toInvoice": "Invoice right away",
     "chooseHint": "Only this option goes into the job and the invoice.",
-    "chosen": "Chosen"
+    "chosen": "Chosen",
+    "view": "View of the lines",
+    "viewShort": "Short",
+    "viewFull": "With descriptions"
+  },
+  "steps": {
+    "label": "Stages of the document",
+    "estimate": "Estimate",
+    "send": "Send",
+    "sent": "Sent",
+    "agreed": "Approval",
+    "refused": "declined",
+    "job": "Job",
+    "invoice": "Invoice",
+    "pay": "Payment",
+    "paid": "Paid"
   }
 }

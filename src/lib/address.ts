@@ -68,3 +68,6 @@ export function readZip(json: unknown, street: string): string | null {
     .map((parts) => parts[parts.length - 1]);
   return new Set(zips).size === 1 ? zips[0] : null;
 }
+
+/** The way to an address in the maps of the phone. */
+export const routeTo = (address: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}`;

@@ -1,8 +1,11 @@
 // Loaded into the test server: answers in place of Google and of the address directory, so tests need neither
 // the internet nor real accounts. The other half, Google's page itself, is in google.ts.
 const place = (housenumber, postcode) => ({ housenumber, street: "South Test Boulevard", city: "Glendale", state_code: "CA", postcode });
+const dot = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const MAP = Buffer.from(dot, "base64");
 function addresses(url) {
   const { pathname, searchParams } = new URL(url);
+  if (pathname.endsWith("/search")) return Response.json({ results: searchParams.get("text").includes("Nowhere") ? [{ lat: 34.1, lon: -118.2 }] : [{ lat: 34.1, lon: -118.2, street: "Test" }] });
   if (pathname.endsWith("/reverse")) return Response.json({ results: [place("700", "91205"), place("702", "91205")] });
   const text = searchParams.get("text");
   if (text.includes("Broken")) return new Response("", { status: 503 });
@@ -58,6 +61,7 @@ function claude(body) {
 const real = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
+  if (url.startsWith("https://maps.geoapify.com/v1/staticmap")) return new Response(MAP, { headers: { "Content-Type": "image/png" } });
   if (url.startsWith("https://api.geoapify.com/")) return addresses(url);
   if (url.startsWith("https://geocoding.geo.census.gov/")) return census(url);
   if (url.startsWith("https://api.anthropic.com/")) return claude(String(init?.body ?? (await input.text())));

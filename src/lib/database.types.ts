@@ -72,6 +72,19 @@ export interface Addresses {
   zip: Generated<string>;
 }
 
+export interface ApiKeys {
+  can_write: Generated<boolean>;
+  company_id: string;
+  created_at: Generated<string>;
+  id: Generated<string>;
+  key_hash: string;
+  last_used_at: string | null;
+  name: string;
+  prefix: string;
+  revoked_at: string | null;
+  user_id: Generated<string>;
+}
+
 export interface Companies {
   city: string | null;
   created_at: Generated<string>;
@@ -391,6 +404,25 @@ export interface JobTemplates {
   updated_at: Generated<string>;
 }
 
+export interface Leads {
+  address: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  customer_id: string | null;
+  deleted_at: string | null;
+  email: Generated<string>;
+  estimate_id: string | null;
+  id: Generated<string>;
+  job_id: string | null;
+  name: Generated<string>;
+  note: Generated<string>;
+  phone: Generated<string>;
+  request_id: Generated<string>;
+  source: Generated<string>;
+  status: Generated<string>;
+  updated_at: Generated<string>;
+}
+
 export interface LineItemCosts {
   company_id: string;
   cost_cents: number;
@@ -520,9 +552,31 @@ export interface Suppliers {
   updated_at: Generated<string>;
 }
 
+export interface WebhookDeliveries {
+  attempts: Generated<number>;
+  code: number | null;
+  company_id: string;
+  created_at: Generated<string>;
+  delivered_at: string | null;
+  id: Generated<number>;
+  next_at: Generated<string>;
+  payload: Json;
+  webhook_id: string;
+}
+
+export interface Webhooks {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  events: string[];
+  id: Generated<string>;
+  url: string;
+}
+
 export interface DB {
   activity_events: ActivityEvents;
   addresses: Addresses;
+  api_keys: ApiKeys;
   companies: Companies;
   company_logos: CompanyLogos;
   customer_assets: CustomerAssets;
@@ -542,6 +596,7 @@ export interface DB {
   job_money: JobMoney;
   job_templates: JobTemplates;
   jobs: Jobs;
+  leads: Leads;
   line_item_costs: LineItemCosts;
   line_items: LineItems;
   memberships: Memberships;
@@ -552,4 +607,6 @@ export interface DB {
   price_items: PriceItems;
   saved_views: SavedViews;
   suppliers: Suppliers;
+  webhook_deliveries: WebhookDeliveries;
+  webhooks: Webhooks;
 }

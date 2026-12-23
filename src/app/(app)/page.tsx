@@ -12,6 +12,7 @@ import { getHistory, listCustomers } from "@/server/customers";
 import { findEstimates } from "@/server/estimates";
 import { findInvoices, getMoneyStats, todayIn } from "@/server/invoices";
 import { getJobStats, listJobs, listMyJobs } from "@/server/jobs";
+import { listLeads } from "@/server/leads";
 import { getVisits } from "@/server/schedule";
 import { getSignInMethods } from "@/server/sign-in-methods";
 
@@ -34,7 +35,7 @@ export default async function HomePage() {
   }
 
   const today = todayIn(company.timezone);
-  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events, visits] = await Promise.all([
+  const [methods, all, needsDetails, stats, money, invoices, overdue, estimates, jobs, events, visits, leads] = await Promise.all([
     getSignInMethods(),
     listCustomers(customerListSchema.parse({})),
     listCustomers(customerListSchema.parse({ filter: "needs_details" })),
@@ -46,6 +47,7 @@ export default async function HomePage() {
     listJobs({}),
     getHistory(undefined, 30),
     getVisits(today, today),
+    listLeads({ tab: "open" }),
   ]);
   const card = "grid content-start gap-1 rounded-xl border bg-card p-4 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
   return (
@@ -56,6 +58,13 @@ export default async function HomePage() {
           <Link href="/settings/security" className={card}>
             <span className="font-semibold">{t("home.protect")}</span>
             <span className="text-sm text-muted-foreground">{t("home.protectHint")}</span>
+          </Link>
+        )}
+        {leads.total > 0 && (
+          <Link href="/leads" className={card}>
+            <span className="text-3xl font-semibold tabular-nums">{leads.total}</span>
+            <span>{t("home.leads")}</span>
+            <span className="line-clamp-1 text-sm text-muted-foreground">{leads.rows[0].name || leads.rows[0].phone || leads.rows[0].email}{leads.rows[0].note && `: ${leads.rows[0].note}`}</span>
           </Link>
         )}
         {all.total === 0 ? (

@@ -49,6 +49,9 @@ globalThis.fetch = async (input, init) => {
   if (url.startsWith("https://api.geoapify.com/")) return addresses(url);
   if (url.startsWith("https://geocoding.geo.census.gov/")) return census(url);
   if (url.startsWith("https://api.anthropic.com/")) return claude(String(init?.body ?? (await input.text())));
+  // a program that receives notices: a test listens on this port
+  const hook = /^https:\/\/hook-(\d+)\.example\.com\//.exec(url);
+  if (hook) return real(`http://127.0.0.1:${hook[1]}/`, init);
   if (url !== "https://oauth2.googleapis.com/token") return real(input, init);
   const body = new URLSearchParams(String(init?.body ?? (input instanceof Request ? await input.text() : "")));
   // the test code is the profile itself; the token is read without checking its signature, as it comes from Google directly

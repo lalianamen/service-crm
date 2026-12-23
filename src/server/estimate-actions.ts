@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { sql } from "kysely";
 import { z } from "zod";
 import { calculate } from "@/domain/money";
@@ -11,7 +12,8 @@ import { jobSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 import { getEstimate, type EstimateOption } from "./estimates";
 import type { SaveJobResult } from "./job-actions";
-import { customerOf, linesOf } from "./job-parts";
+import { convertLead, customerOf, linesOf } from "./job-parts";
+import { deliverWebhooks } from "./webhooks";
 import { errorCode, type FormState } from "./result";
 import { templateItems } from "./templates";
 
@@ -70,6 +72,7 @@ export async function saveEstimate(input: {
             .returning("id")
             .executeTakeFirstOrThrow();
 
+      if (!id && form.lead_id) await convertLead(q, company.id, form.lead_id, customer, { estimate_id: saved.id });
       const option = {
         name: estimate.option_name, items: JSON.stringify(templateItems.parse(lines.map((l) => ({ ...l, cost_cents: l.cost_cents })))),
         discount_type: form.discount_type, discount_value: form.discount_value, tax_rate: form.tax_rate,
@@ -199,6 +202,7 @@ export async function answerEstimate(_: FormState, form: FormData): Promise<Form
   } catch (error) {
     return { error: errorCode(error) };
   }
+  after(deliverWebhooks);
   revalidatePath(`/d/${token}`);
   return { ok: true };
 }

@@ -32,17 +32,23 @@ export class DbError extends Error {
   }
 }
 
+/** Not a person at a screen: a program with a key, or the assistant on the phone. The history shows it by name. */
+export type Program = { actor: "api" | "ai"; name: string; readOnly: boolean };
+
 /**
  * The only way to the business tables. Everything in `work` runs in one transaction as this person,
  * so the access rules of the database decide what they see. null is someone who is not signed in.
  */
-export async function asUser<T>(userId: string | null, work: (db: Db) => Promise<T>): Promise<T> {
+export async function asUser<T>(userId: string | null, work: (db: Db) => Promise<T>, program?: Program): Promise<T> {
   try {
     return await getApp()
       .transaction()
       .execute(async (db) => {
+        // the database itself refuses to write for a key that may only read
+        if (program?.readOnly) await sql`set transaction read only`.execute(db);
         await sql`select set_config('role', ${userId ? "authenticated" : "anon"}, true),
-          set_config('app.user_id', ${userId ?? ""}, true)`.execute(db);
+          set_config('app.user_id', ${userId ?? ""}, true),
+          set_config('app.actor', ${program?.actor ?? ""}, true), set_config('app.actor_name', ${program?.name ?? ""}, true)`.execute(db);
         return work(db);
       });
   } catch (error) {

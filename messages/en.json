@@ -19,7 +19,9 @@
     "create": "Create",
     "newJob": "New job",
     "doneJob": "Finished job",
-    "newEstimate": "New estimate"
+    "newEstimate": "New estimate",
+    "leads": "Leads",
+    "newLead": "New lead"
   },
   "common": {
     "save": "Save",
@@ -144,7 +146,8 @@
     "estimatesWon": "Won this month",
     "sum": "Worth {sum}",
     "today": "Today",
-    "todayEmpty": "No visits today."
+    "todayEmpty": "No visits today.",
+    "leads": "New leads"
   },
   "customers": {
     "title": "Customers",
@@ -313,7 +316,9 @@
     "import": "Import",
     "importHint": "Customers, jobs, estimates, invoices and payments from another CRM",
     "backup": "Backups",
-    "backupHint": "A daily copy of the database"
+    "backupHint": "A daily copy of the database",
+    "api": "Connections",
+    "apiHint": "Keys for other programs, AI assistants, notices"
   },
   "team": {
     "title": "Team",
@@ -400,7 +405,11 @@
     "estimate_sent_email": "Estimate sent by email",
     "estimate_sent_link": "Estimate link made",
     "estimate_customer_approved": "Customer approved",
-    "estimate_customer_declined": "Customer declined"
+    "estimate_customer_declined": "Customer declined",
+    "lead_created": "New lead",
+    "lead_updated": "Lead changed",
+    "lead_deleted": "Lead deleted",
+    "lead_restored": "Lead restored"
   },
   "fields": {
     "first_name": "First name",
@@ -528,7 +537,8 @@
     "bad_image": "A PNG, JPG or WebP picture is needed",
     "import_in_use": "Something was added to these records later: an invoice, a payment, a file or another import. Undo what came later first",
     "assistant_off": "The assistant is not connected. Everything can be typed by hand",
-    "assistant_failed": "The assistant did not answer. Try again or type it by hand"
+    "assistant_failed": "The assistant did not answer. Try again or type it by hand",
+    "bad_webhook": "An address that starts with https:// and at least one event are needed"
   },
   "mail": {
     "resetSubject": "New password for Service CRM",
@@ -1273,5 +1283,82 @@
     "use": "Add to the form",
     "discard": "Discard",
     "added": "The draft is in the form. Check the prices and save."
+  },
+  "leads": {
+    "new": "New lead",
+    "search": "Name, phone or words of the request",
+    "empty": "No leads",
+    "emptyHint": "People who asked for service come here: from a call, from a website, or added by you.",
+    "address": "Address",
+    "note": "What is needed",
+    "known": "Already a customer",
+    "received": "Received",
+    "makeJob": "Create a job",
+    "makeEstimate": "Create an estimate",
+    "lose": "Not a fit",
+    "reopen": "Back to new",
+    "openJob": "Open job #{number}",
+    "openEstimate": "Open estimate #{number}",
+    "tabs": {
+      "open": "New",
+      "converted": "Converted",
+      "lost": "Not a fit",
+      "all": "All"
+    },
+    "statuses": {
+      "open": "New",
+      "converted": "Converted",
+      "lost": "Not a fit"
+    }
+  },
+  "api": {
+    "title": "Connections",
+    "keys": "Access keys",
+    "keysHint": "A key gives another program access to this company. Purchase prices and profit are not visible through it. Make a separate key for each program, so that each can be turned off on its own.",
+    "key": "Key",
+    "keyReady": "Copy the key now, it will not be shown again",
+    "keyName": "Name",
+    "keyNameHint": "For example: website, Zapier",
+    "access": "What it may do",
+    "read": "Only look",
+    "write": "Look and add",
+    "createKey": "Create a key",
+    "used": "Last used {date}",
+    "neverUsed": "Not used yet",
+    "revoke": "Turn off",
+    "revokeTitle": "Turn off the key “{name}”?",
+    "revokeHint": "The program with this key loses access at once.",
+    "assistant": "AI assistants",
+    "assistantHint": "Claude and other programs that speak MCP can look up customers, jobs and invoices and add leads. Give the program this address, and the key in the header Authorization: Bearer.",
+    "assistantUrl": "Address for the assistant",
+    "assistantLimits": "The program must be able to send a key in a header. The regular Claude app has this only for some accounts so far, Claude Code works.",
+    "hooks": "Notices to other programs",
+    "hooksHint": "The CRM tells the program that something happened. Only the kind of event and the id of the record are sent, no names or sums. The program asks for the details with its key.",
+    "hookUrl": "Address of the program",
+    "hookUrlHint": "The program gives it, for example Zapier or Make",
+    "events": "What to tell about",
+    "addHook": "Add",
+    "hookOk": "The last notice was accepted",
+    "hookBad": "The program answered with error {code}",
+    "hookSilent": "The program did not answer",
+    "hookWaiting": "Not delivered: {count}. We will try again",
+    "secret": "Secret to check the signature",
+    "removeHook": "Remove",
+    "removeHookTitle": "Remove the address?",
+    "removeHookHint": "Notices will no longer go there.",
+    "event": {
+      "lead_created": "New lead",
+      "customer_created": "New customer",
+      "customer_updated": "Customer changed",
+      "job_created": "New job",
+      "job_updated": "Job changed",
+      "estimate_created": "New estimate",
+      "estimate_updated": "Estimate changed or answered",
+      "invoice_created": "New invoice",
+      "payment_created": "Payment received"
+    },
+    "docs": "For a developer",
+    "docsHint": "The address of the API and what can be called.",
+    "docsLink": "Full description"
   }
 }

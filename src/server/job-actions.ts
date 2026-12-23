@@ -9,7 +9,7 @@ import { fromLocalInput } from "@/lib/time";
 import { jobListSchema, jobQueryString, jobSchema, pickedSchema, statusSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 import { ensureInvoice } from "./invoices";
-import { customerOf, linesOf } from "./job-parts";
+import { convertLead, customerOf, linesOf } from "./job-parts";
 import type { Duplicate } from "./customer-actions";
 import type { CustomerRow } from "./customers";
 import { errorCode, type ErrorCode, type FormState } from "./result";
@@ -86,6 +86,7 @@ export async function saveJob(input: {
       const more = { summary: job.summary, source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of };
       const now = await q.selectFrom("jobs").select(["summary", "source", "job_type", "tags", "asset_id", "callback_of"]).where("id", "=", saved).executeTakeFirstOrThrow();
       if (JSON.stringify(more) !== JSON.stringify(now)) await q.updateTable("jobs").set(more).where("company_id", "=", company.id).where("id", "=", saved).execute();
+      if (!id && job.lead_id) await convertLead(q, company.id, job.lead_id, customerId, { job_id: saved });
       // a job entered after it was done comes with its invoice, and with the payment when it was paid on the spot
       if (!id && job.completed) {
         const day = job.completed.slice(0, 10);

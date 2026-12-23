@@ -86,6 +86,8 @@ export const jobSchema = z
     tags: text(500),
     asset_id: z.uuid().nullable(),
     new_asset: z.object({ ...assetFields }).nullable(),
+    /** The request it came from. */
+    lead_id: z.uuid().nullable().default(null),
     /** The job this visit returns to under warranty. */
     callback_of: z.uuid().nullable(),
     discount_type: z.enum(["amount", "percent"]),

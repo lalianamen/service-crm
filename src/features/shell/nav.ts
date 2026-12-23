@@ -1,10 +1,10 @@
 import {
-  BarChart3, CalendarDays, ClipboardList, FileText, Home, Receipt, Settings, Tags, Users, type LucideIcon,
+  BarChart3, CalendarDays, ClipboardList, FileText, Home, Inbox, Receipt, Settings, Tags, Users, type LucideIcon,
 } from "lucide-react";
 import type { Role } from "@/server/context";
 
 type Item = {
-  key: "home" | "schedule" | "customers" | "estimates" | "jobs" | "invoices" | "priceBook" | "reports" | "settings";
+  key: "home" | "leads" | "schedule" | "customers" | "estimates" | "jobs" | "invoices" | "priceBook" | "reports" | "settings";
   href: string;
   icon: LucideIcon;
   technician?: true;
@@ -12,6 +12,7 @@ type Item = {
 
 export const navItems: Item[] = [
   { key: "home", href: "/", icon: Home, technician: true },
+  { key: "leads", href: "/leads", icon: Inbox },
   { key: "schedule", href: "/schedule", icon: CalendarDays, technician: true },
   { key: "customers", href: "/customers", icon: Users },
   { key: "estimates", href: "/estimates", icon: FileText },

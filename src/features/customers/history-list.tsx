@@ -79,7 +79,7 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
                     // a new record without tags has nothing to tell about them
                     && !(created && Array.isArray(change.to) && !change.to.length),
                 );
-                const label = showSubject && (event.entity_type === "job" || event.entity_type === "estimate") ? (
+                const label = showSubject && ["job", "estimate", "lead"].includes(event.entity_type) ? (
                   <Link href={`/${event.entity_type}s/${event.entity_id}`} className="underline underline-offset-4">{data.label}</Link>
                 ) : data.label;
                 return (

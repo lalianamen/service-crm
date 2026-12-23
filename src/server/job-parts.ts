@@ -37,3 +37,7 @@ export async function customerOf(q: Db, companyId: string, requestId: string, jo
   }
   return customerId!;
 }
+
+/** The request became a job or an estimate. */
+export const convertLead = (q: Db, companyId: string, leadId: string, customerId: string, made: { job_id: string } | { estimate_id: string }) =>
+  q.updateTable("leads").set({ ...made, customer_id: customerId, status: "converted" }).where("company_id", "=", companyId).where("id", "=", leadId).execute();

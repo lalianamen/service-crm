@@ -24,6 +24,7 @@ export type CustomerRow = {
   deleted_at: string | null;
   total: number;
 };
+export type CustomerDebt = CustomerRow & { debt: number };
 
 async function sourcesOf(q: Db, companyId: string) {
   const { rows } = await sql<{ source: string }>`select source from customer_sources(${companyId}) as source`.execute(q);
@@ -36,7 +37,14 @@ export async function listCustomers(query: CustomerListQuery) {
     const { rows } = await sql<CustomerRow>`select * from list_customers(${company.id}, p_query => ${query.q},
       p_filter => ${query.filter}, p_type => ${query.type ?? null}, p_source => ${query.source || null},
       p_sort => ${query.sort}, p_limit => ${PAGE_SIZE}, p_offset => ${(query.page - 1) * PAGE_SIZE})`.execute(q);
-    return { rows, total: rows[0]?.total ?? 0, sources: await sourcesOf(q, company.id) };
+    const debts = rows.length
+      ? await q.selectFrom("jobs as j").innerJoin("job_money as m", "m.job_id", "j.id")
+          .select(["j.customer_id as id", sql<number>`sum(m.balance_cents)::bigint`.as("debt")])
+          .where("j.company_id", "=", company.id).where("j.customer_id", "in", rows.map((r) => r.id)).where("j.deleted_at", "is", null).where("m.invoice_id", "is not", null)
+          .groupBy("j.customer_id").execute()
+      : [];
+    const debtOf = new Map(debts.map((d) => [d.id, d.debt]));
+    return { rows: rows.map((r): CustomerDebt => ({ ...r, debt: debtOf.get(r.id) ?? 0 })), total: rows[0]?.total ?? 0, sources: await sourcesOf(q, company.id) };
   });
 }
 
@@ -81,7 +89,15 @@ export async function getCustomer(id: string) {
           .where("id", "=", customer.bills_to_customer_id)
           .executeTakeFirst()
       : undefined;
-    return { ...customer, customer_contacts, addresses, billsTo: billsTo ?? null };
+    const assets = await q
+      .selectFrom("customer_assets")
+      .select(["id", "name", "model", "serial", "year", "plate", "note"])
+      .where("company_id", "=", company.id)
+      .where("customer_id", "=", id)
+      .where("deleted_at", "is", null)
+      .orderBy("created_at")
+      .execute();
+    return { ...customer, customer_contacts, addresses, assets, billsTo: billsTo ?? null };
   });
   if (!found) notFound();
   return found;
@@ -102,3 +118,11 @@ export async function getHistory(entity?: { type: string; id: string }, limit = 
   );
 }
 export type HistoryEvent = Awaited<ReturnType<typeof getHistory>>[number];
+
+/** Who a document is for: the name with everything needed to call or write. For the owner and the office. */
+export async function getContacts(id: string) {
+  const { db, company } = await requireCompany(MANAGERS);
+  const rows = await db((q) => q.selectFrom("customer_contacts").select(["type", "value"]).where("company_id", "=", company.id).where("customer_id", "=", id)
+    .where("deleted_at", "is", null).orderBy("is_primary", "desc").orderBy("created_at").execute());
+  return { phones: rows.filter((c) => c.type === "phone").map((c) => c.value), email: rows.find((c) => c.type === "email")?.value ?? "" };
+}

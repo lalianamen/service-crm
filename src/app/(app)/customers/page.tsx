@@ -4,6 +4,7 @@ import { EmptyState, PageHeader } from "@/components/panel";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { CustomerFilters } from "@/features/customers/filters";
+import { formatCents } from "@/domain/money";
 import { formatPhone } from "@/lib/phone";
 import { customerListSchema, type CustomerListQuery } from "@/schemas/customer";
 import { listCustomers, PAGE_SIZE } from "@/server/customers";
@@ -62,6 +63,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   {c.source && <span className="block">{t("source")}: {c.source}</span>}
                 </span>
                 <span className="flex flex-wrap gap-1.5 md:justify-end">
+                  {c.debt > 0 && <Badge variant="outline" className="tabular-nums">{t("owes", { sum: formatCents(c.debt) })}</Badge>}
                   {c.do_not_service && <Badge variant="destructive">{t("doNotService")}</Badge>}
                   {c.needs_details && <Badge className="bg-warning text-warning-foreground">{t("needsDetails")}</Badge>}
                 </span>

@@ -8,3 +8,6 @@ export function formatPhone(value: string): string {
 export function phoneHref(scheme: "tel" | "sms", value: string): string {
   return `${scheme}:${value.trim().startsWith("+") ? "+" : ""}${value.replace(/\D/g, "")}`;
 }
+
+/** What to look for: a phone typed as (323) 555-01 is found by its digits, anything else stays as typed. */
+export const searchText = (query: string) => (/^[\d\s()+.-]+$/.test(query) && query.replace(/\D/g, "").length >= 6 ? query.replace(/\D/g, "") : query);

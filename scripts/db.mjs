@@ -15,7 +15,7 @@ const client = new pg.Client({ connectionString: url });
 await client.connect();
 try {
   if (command === "reset")
-    await client.query("drop schema if exists public, private, auth, extensions, migrations cascade; create schema public");
+    await client.query("drop schema if exists public, private, auth, extensions, backup, migrations cascade; create schema public");
   await client.query(
     "create schema if not exists migrations; create table if not exists migrations.applied (name text primary key, at timestamptz not null default now())",
   );
@@ -37,6 +37,7 @@ try {
   for (const [role, password] of [
     ["crm_app", process.env.APP_DB_PASSWORD ?? (isLocal && "local")],
     ["crm_auth", process.env.AUTH_DB_PASSWORD ?? (isLocal && "local")],
+    ["crm_backup", process.env.BACKUP_DB_PASSWORD ?? (isLocal && "local")],
   ])
     if (password) await client.query(`alter role ${role} password ${client.escapeLiteral(password)}`);
 } finally {

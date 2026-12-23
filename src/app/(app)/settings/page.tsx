@@ -19,8 +19,13 @@ export default async function SettingsPage() {
       ? ([
           ["/settings/company", "company", "companyHint"],
           ["/settings/team", "team", "teamHint"],
+          ["/settings/api", "api", "apiHint"],
+          ["/settings/phone", "telephony", "telephonyHint"],
+          ["/settings/import", "import", "importHint"],
+          ["/settings/backup", "backup", "backupHint"],
         ] as const)
       : []),
+    ...(company.role === "technician" ? [] : [["/settings/licenses", "licenses", "licensesHint"] as const]),
     ["/settings/companies", "companies", "companiesHint"] as const,
     ["/settings/security", "security", user.twoFactor ? "securityOn" : "securityOff"] as const,
   ];

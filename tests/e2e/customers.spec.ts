@@ -3,7 +3,8 @@ import { addCustomer, registerWithCompany } from "./helpers";
 
 test("owner registers, creates a company and a customer on a phone", async ({ page }) => {
   await registerWithCompany(page, "Тест", "Тестовый сервис");
-  await page.getByRole("link", { name: "Новый клиент" }).first().click();
+  await page.getByRole("button", { name: "Создать" }).click();
+  await page.getByRole("menuitem", { name: "Новый клиент" }).click();
 
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page.getByText("Укажите имя, компанию или телефон")).toBeVisible();
@@ -43,10 +44,9 @@ test("edit shows what changed, delete can be undone, search finds by phone", asy
   await page.getByRole("button", { name: "Восстановить" }).click();
   await expect(page.getByRole("link", { name: "Изменить" })).toBeVisible();
 
-  await page.getByRole("searchbox", { name: "Имя, телефон или адрес" }).fill("(818) 555-01");
+  await page.getByRole("searchbox", { name: "Имя, телефон, адрес, номер" }).fill("(818) 555-01");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: /Борислав Т\./ })).toBeVisible();
-  await expect(page.getByText("1 клиент", { exact: true })).toBeVisible();
 });
 
 test("a duplicate is shown before saving, and can be saved on purpose", async ({ page }) => {

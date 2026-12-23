@@ -28,12 +28,33 @@ export const env = {
   get geoapifyKey() {
     return process.env.GEOAPIFY_API_KEY || null;
   },
-  /** Without a mail server the site works, but cannot send password links. */
-  get smtpUrl() {
-    return process.env.SMTP_URL || null;
+  /** Claude API. Without it the assistant says what it needs and everything else works. */
+  get anthropicKey() {
+    return process.env.ANTHROPIC_API_KEY || null;
   },
-  get mailFrom() {
-    return required("MAIL_FROM");
+  /** The key and the address came from the hosting, not from the owner: paid with the free credits that keep the site running. */
+  get freeAssistant() {
+    return Boolean(process.env.ANTHROPIC_BASE_URL);
+  },
+  /** Twilio calls the site; this token proves that it is Twilio. Without it there is no telephony. */
+  get twilioToken() {
+    return process.env.TWILIO_AUTH_TOKEN || null;
+  },
+  /** Without a storage the site works, but photos and files are off. */
+  get files() {
+    const { FILES_URL: url, FILES_KEY_ID: accessKeyId, FILES_SECRET: secretAccessKey, FILES_REGION: region } = process.env;
+    return url && accessKeyId && secretAccessKey && region ? { url: url.replace(/\/$/, ""), accessKeyId, secretAccessKey, region } : null;
+  },
+  /** 32 random bytes in base64. Without it, and the address, no copies are made. */
+  get backup() {
+    const { BACKUP_KEY: key, BACKUP_DATABASE_URL: url } = process.env;
+    return key && url ? { key, url } : null;
+  },
+  /** Gmail with an app password, or any mail server. Without either the site works, but sends no email. */
+  get mail() {
+    const { GMAIL_USER: user, GMAIL_APP_PASSWORD: pass, SMTP_URL: url } = process.env;
+    if (user && pass) return { transport: { host: "smtp.gmail.com", port: 465, secure: true, auth: { user, pass: pass.replace(/\s/g, "") } }, from: user };
+    return url ? { transport: url, from: required("MAIL_FROM") } : null;
   },
   get openSignup() {
     return process.env.SIGNUP === "open";

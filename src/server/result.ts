@@ -8,11 +8,43 @@ const KNOWN = [
   "invitation_invalid",
   "too_many_companies",
   "name_company_or_phone_required",
+  "do_not_service",
+  "job_changed",
+  "bad_date",
+  "bad_step",
+  "bad_percent",
+  "prices_changed",
+  "refund_too_big",
+  "has_refund",
+  "name_required",
+  "already_answered",
+  "estimate_expired",
+  "estimate_changed",
+  "import_in_use",
 ] as const;
 export type ErrorCode =
   | (typeof KNOWN)[number]
   | "invalid"
+  | "credential_empty"
+  | "credential_dates"
+  | "name_taken"
+  | "bad_file"
+  | "bad_image"
+  | "estimate_has_job"
+  | "too_many_options"
+  | "bad_email"
+  | "mail_off"
+  | "mail_failed"
+  | "bad_table"
+  | "too_many_files"
+  | "upload_failed"
   | "unknown"
+  | "bad_line"
+  | "number_taken"
+  | "bad_webhook"
+  | "assistant_off"
+  | "assistant_failed"
+  | "assistant_limit"
   | "wrong_credentials"
   | "weak_password"
   | "wrong_password"

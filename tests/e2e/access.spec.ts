@@ -17,7 +17,8 @@ test("one person switches between two companies, customers stay apart", async ({
   const customerUrl = page.url();
 
   await page.goto("/settings/companies");
-  await page.getByLabel("Название компании").fill("Вторая фирма");
+  await page.getByText("Компания с отдельной базой").click();
+  await page.getByLabel("Название компании").last().fill("Вторая фирма");
   await page.getByRole("button", { name: "Создать компанию" }).click();
   await expect(page.getByRole("button", { name: /Вторая фирма/ })).toBeVisible();
   await expect(page.getByText("Добавьте первого клиента")).toBeVisible();

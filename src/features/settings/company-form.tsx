@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import { Field } from "@/components/field";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { centsToInput } from "@/domain/money";
 import type { Selectable } from "kysely";
 import type { Companies } from "@/lib/database.types";
 import { industries } from "@/presets";
@@ -16,11 +18,13 @@ import { updateCompany } from "@/server/company-actions";
 
 type TextField =
   | "name" | "legal_name" | "street" | "unit" | "city" | "state" | "zip" | "phone" | "email" | "website"
-  | "license_number" | "default_tax_rate";
+  | "default_tax_rate";
 
 export function CompanyForm({ company }: { company: Selectable<Companies> }) {
   const t = useTranslations();
-  const [state, action, pending] = useActionState(updateCompany, {});
+  // a company over the base of another one: only what stands in documents
+  const own = !company.base_id;
+  const [state, action, pending] = useActionState(updateCompany.bind(null, company.id), {});
   // Submitted by hand, because a form action resets the fields and would lose edits after an error.
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -36,10 +40,11 @@ export function CompanyForm({ company }: { company: Selectable<Companies> }) {
     );
   };
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form data-guard onSubmit={submit} className="grid gap-4">
       <Panel className="grid gap-4 md:grid-cols-2">
         {input("name", { required: true, maxLength: 200 })}
         {input("legal_name")}
+        {own && <>
         <Field id="industry" label={t("settings.industry")}>
           <NativeSelect id="industry" name="industry" className="w-full" defaultValue={company.industry}>
             {industries.map((i) => (
@@ -58,6 +63,7 @@ export function CompanyForm({ company }: { company: Selectable<Companies> }) {
             ))}
           </NativeSelect>
         </Field>
+        </>}
       </Panel>
       <Panel title={t("settings.contacts")}>
         <div className="grid grid-cols-6 gap-4">
@@ -73,8 +79,14 @@ export function CompanyForm({ company }: { company: Selectable<Companies> }) {
       </Panel>
       <Panel title={t("settings.documents")}>
         <div className="grid gap-4 md:grid-cols-2">
-          {input("license_number", { hint: t("settings.licenseHint") })}
-          {input("default_tax_rate", { inputMode: "decimal", pattern: "\\d{1,3}([.,]\\d{1,3})?" })}
+          <p className="content-center md:col-span-2">
+            <Link href="/settings/licenses" className="underline underline-offset-4">{t("credentials.title")}</Link>
+            <span className="block text-sm text-muted-foreground">{t("settings.licenseHint")}</span>
+          </p>
+          {own && input("default_tax_rate", { inputMode: "decimal", pattern: "\\d{1,3}([.,]\\d{1,3})?" })}
+          {own && <Field id="warn_limit_cents" label={t("settings.warnLimit")} hint={t("settings.warnLimitHint")}>
+            <Input id="warn_limit_cents" name="warn_limit_cents" inputMode="decimal" defaultValue={centsToInput(company.warn_limit_cents)} />
+          </Field>}
           {(["thank_you_text", "terms_text"] as const).map((name) => (
             <Field key={name} id={name} label={t(`settings.${name}`)}>
               <Textarea id={name} name={name} rows={3} defaultValue={company[name] ?? ""} />

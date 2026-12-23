@@ -2,15 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
 
 /** A button that asks before it runs a server action. */
-export function ConfirmAction({ label, title, hint, fields, action, variant = "destructive", size }: {
+export function ConfirmAction({ label, title, hint, fields, action, variant = "destructive", size, icon }: {
   label: string;
+  /** Shown instead of the label, which is then only read aloud. */
+  icon?: ReactNode;
   title: string;
   hint: string;
   fields: Record<string, string>;
@@ -23,7 +25,7 @@ export function ConfirmAction({ label, title, hint, fields, action, variant = "d
   const [pending, start] = useTransition();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant={variant} size={size} />}>{label}</DialogTrigger>
+      <DialogTrigger render={<Button variant={variant} size={size} aria-label={icon ? label : undefined} />}>{icon ?? label}</DialogTrigger>
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

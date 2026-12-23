@@ -68,3 +68,25 @@ export function totp(secret: string) {
   const offset = mac[19] & 15;
   return String((mac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
+
+const plus = { "Работы": "Добавить работу", "Оборудование": "Добавить оборудование", "Материалы": "Добавить материал", "Гарантия": "Добавить гарантию" };
+export type Block = keyof typeof plus;
+export const block = (page: Page, name: Block) => page.getByRole("group", { name, exact: true });
+/** Presses the "+" of a block and gives the field for the new position. */
+export async function plusIn(page: Page, name: Block) {
+  await block(page, name).getByRole("button", { name: plus[name] }).click();
+  return block(page, name).getByRole("combobox", { name: /Найти или вписать/ });
+}
+/** Types a position that is not in the price list; its line stays open. */
+export async function addTyped(page: Page, name: Block, item: string, price?: string) {
+  await (await plusIn(page, name)).fill(item);
+  await page.getByRole("option", { name: `Добавить «${item}»` }).click();
+  const row = block(page, name).getByRole("listitem").last();
+  if (price !== undefined) await row.getByLabel("Цена, $").fill(price);
+  return row;
+}
+/** A saved line reads like a document; a tap opens it for editing. */
+export async function openLine(page: Page, name: Block, item: string) {
+  await block(page, name).getByRole("button", { name: `Изменить: ${item}` }).click();
+  return block(page, name).getByRole("listitem").filter({ has: page.getByRole("button", { name: `Убрать: ${item}` }) });
+}

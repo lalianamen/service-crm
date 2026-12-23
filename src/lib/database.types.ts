@@ -11,9 +11,15 @@ export type ContactType = "email" | "phone";
 
 export type CustomerType = "business" | "homeowner";
 
+export type DiscountType = "amount" | "percent";
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
+
+export type ItemKind = "equipment" | "material" | "service" | "warranty";
+
+export type JobStatus = "canceled" | "completed" | "in_progress" | "on_my_way" | "scheduled" | "unscheduled";
 
 export type Json = JsonValue;
 
@@ -66,7 +72,36 @@ export interface Addresses {
   zip: Generated<string>;
 }
 
+export interface ApiKeys {
+  can_write: Generated<boolean>;
+  company_id: string;
+  created_at: Generated<string>;
+  id: Generated<string>;
+  key_hash: string;
+  last_used_at: string | null;
+  name: string;
+  prefix: string;
+  revoked_at: string | null;
+  user_id: Generated<string>;
+}
+
+export interface Calls {
+  caller: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  customer_id: string | null;
+  draft: Generated<Json>;
+  id: Generated<string>;
+  lead_id: string | null;
+  line_id: string;
+  outcome: Generated<string>;
+  seconds: number | null;
+  sid: string;
+  turns: Generated<Json>;
+}
+
 export interface Companies {
+  base_id: string | null;
   city: string | null;
   created_at: Generated<string>;
   created_by: string | null;
@@ -79,20 +114,80 @@ export interface Companies {
   id: Generated<string>;
   industry: Generated<string>;
   legal_name: string | null;
+  /**
+   * No longer used, see credentials
+   */
   license_number: string | null;
+  logo_id: string | null;
   name: string;
   phone: string | null;
   request_id: string | null;
   state: string | null;
   street: string | null;
   terms_text: string | null;
-  thank_you_text: string | null;
+  thank_you_text: Generated<string | null>;
   timezone: Generated<string>;
   unit: string | null;
   updated_at: Generated<string>;
+  warn_limit_cents: Generated<number>;
   website: string | null;
   work_mode: Generated<WorkMode>;
   zip: string | null;
+}
+
+export interface CompanyLogos {
+  company_id: string;
+  created_at: Generated<string>;
+  id: Generated<string>;
+  png: Buffer;
+}
+
+export interface Credentials {
+  /**
+   * Limit of an insurance, sum of a bond
+   */
+  amount_cents: number | null;
+  /**
+   * Class of a license, type of an EPA 608 certificate
+   */
+  class: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  expires_on: string | null;
+  id: Generated<string>;
+  issuer_id: string | null;
+  kind: string;
+  member_id: string | null;
+  name: Generated<string>;
+  note: Generated<string>;
+  paper_number: Generated<string>;
+  /**
+   * The insurer, or the company that gave the bond
+   */
+  provider: Generated<string>;
+  request_id: Generated<string>;
+  show_customer: Generated<boolean>;
+  starts_on: string | null;
+  updated_at: Generated<string>;
+}
+
+export interface CustomerAssets {
+  company_id: string;
+  created_at: Generated<string>;
+  customer_id: string;
+  deleted_at: string | null;
+  id: Generated<string>;
+  model: Generated<string>;
+  name: string;
+  note: Generated<string>;
+  plate: Generated<string>;
+  /**
+   * Serial number, or the VIN of a car
+   */
+  serial: Generated<string>;
+  updated_at: Generated<string>;
+  year: number | null;
 }
 
 export interface CustomerContacts {
@@ -122,6 +217,7 @@ export interface Customers {
   first_name: Generated<string>;
   id: Generated<string>;
   last_name: Generated<string>;
+  merged_into: string | null;
   payment_terms_days: number | null;
   request_id: string | null;
   search_text: Generated<string>;
@@ -129,6 +225,103 @@ export interface Customers {
   source: Generated<string>;
   type: Generated<CustomerType>;
   updated_at: Generated<string>;
+}
+
+export interface DocumentCounters {
+  company_id: string;
+  kind: string;
+  last_number: Generated<number>;
+}
+
+export interface DocumentLinks {
+  company_id: string;
+  created_at: Generated<string>;
+  estimate_id: string | null;
+  expires_at: string;
+  id: Generated<string>;
+  invoice_id: string | null;
+  revoked_at: string | null;
+  token_hash: string;
+}
+
+export interface DocumentRevisions {
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  estimate_id: string | null;
+  id: Generated<string>;
+  invoice_id: string | null;
+  snapshot: Json;
+  version: number;
+}
+
+export interface EstimateOptions {
+  answered_at: string | null;
+  answered_by: string | null;
+  answered_name: Generated<string>;
+  blocks_off: Generated<string[]>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  discount_cents: Generated<number>;
+  discount_type: Generated<DiscountType>;
+  discount_value: Generated<number>;
+  estimate_id: string;
+  id: Generated<string>;
+  items: Generated<Json>;
+  name: Generated<string>;
+  position: Generated<number>;
+  status: Generated<string>;
+  subtotal_cents: Generated<number>;
+  tax_cents: Generated<number>;
+  tax_rate: Generated<number>;
+  total_cents: Generated<number>;
+  updated_at: Generated<string>;
+}
+
+export interface Estimates {
+  address_note: Generated<string>;
+  block_show: Generated<Json>;
+  city: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  customer_id: string;
+  deleted_at: string | null;
+  id: Generated<string>;
+  issuer_id: string;
+  message: Generated<string>;
+  note: Generated<string>;
+  number: number;
+  outcome: Generated<string>;
+  request_id: string | null;
+  search_text: Generated<string>;
+  state: Generated<string>;
+  street: Generated<string>;
+  title: Generated<string>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+  valid_until: string;
+  zip: Generated<string>;
+}
+
+export interface ImportRecords {
+  company_id: string;
+  entity: string;
+  external_id: string;
+  import_id: string;
+  record_id: string;
+}
+
+export interface Imports {
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  file_name: string;
+  id: Generated<string>;
+  kind: string;
+  report: Json;
+  undone_at: string | null;
 }
 
 export interface Invitations {
@@ -148,6 +341,171 @@ export interface Invitations {
   token_hash: string;
 }
 
+export interface Invoices {
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  due_date: string;
+  id: Generated<string>;
+  invoice_date: string;
+  issuer_id: string;
+  job_id: string;
+  message: Generated<string>;
+  number: number;
+  status: Generated<string>;
+  updated_at: Generated<string>;
+}
+
+export interface JobAssignees {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  job_id: string;
+  name: Generated<string>;
+  updated_at: Generated<string>;
+  user_id: string;
+}
+
+export interface JobFiles {
+  company_id: string;
+  content_type: string;
+  created_at: Generated<string>;
+  created_by: Generated<string>;
+  deleted_at: string | null;
+  has_preview: Generated<boolean>;
+  id: string;
+  job_id: string;
+  name: string;
+  ready: Generated<boolean>;
+  size_bytes: number;
+  stage: string;
+  updated_at: Generated<string>;
+}
+
+export interface JobMoney {
+  balance_cents: number | null;
+  company_id: string | null;
+  due_date: string | null;
+  invoice_id: string | null;
+  invoice_number: number | null;
+  invoice_status: string | null;
+  job_id: string | null;
+  overpaid_cents: number | null;
+  paid_cents: number | null;
+  pay_status: string | null;
+  refunded_cents: number | null;
+  total_cents: number | null;
+}
+
+export interface Jobs {
+  address_note: Generated<string>;
+  asset_id: string | null;
+  block_show: Generated<Json>;
+  blocks_off: Generated<string[]>;
+  /**
+   * The job this visit returns to under warranty
+   */
+  callback_of: string | null;
+  city: Generated<string>;
+  company_id: string;
+  completed_at: string | null;
+  created_at: Generated<string>;
+  created_by: string | null;
+  customer_id: string;
+  deleted_at: string | null;
+  discount_cents: Generated<number>;
+  discount_type: Generated<DiscountType>;
+  /**
+   * Cents, or hundredths of a percent: 1000 is 10%
+   */
+  discount_value: Generated<number>;
+  estimate_option_id: string | null;
+  id: Generated<string>;
+  job_type: Generated<string>;
+  note: Generated<string>;
+  number: number;
+  on_my_way_at: string | null;
+  request_id: string | null;
+  scheduled_end: string | null;
+  scheduled_start: string | null;
+  search_text: Generated<string>;
+  source: Generated<string>;
+  started_at: string | null;
+  state: Generated<string>;
+  status: Generated<JobStatus>;
+  street: Generated<string>;
+  subtotal_cents: Generated<number>;
+  summary: Generated<string>;
+  tags: Generated<string[]>;
+  tax_cents: Generated<number>;
+  tax_rate: Generated<number>;
+  title: Generated<string>;
+  total_cents: Generated<number>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+  work_mode: Generated<WorkMode>;
+  zip: Generated<string>;
+}
+
+export interface JobTemplates {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  items: Json;
+  name: string;
+  updated_at: Generated<string>;
+}
+
+export interface Leads {
+  address: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  customer_id: string | null;
+  deleted_at: string | null;
+  email: Generated<string>;
+  estimate_id: string | null;
+  id: Generated<string>;
+  job_id: string | null;
+  name: Generated<string>;
+  note: Generated<string>;
+  phone: Generated<string>;
+  request_id: Generated<string>;
+  source: Generated<string>;
+  status: Generated<string>;
+  updated_at: Generated<string>;
+}
+
+export interface LineItemCosts {
+  company_id: string;
+  cost_cents: number;
+  created_at: Generated<string>;
+  job_id: string;
+  line_item_id: string;
+  updated_at: Generated<string>;
+}
+
+export interface LineItems {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  description: Generated<string>;
+  id: Generated<string>;
+  job_id: string;
+  kind: ItemKind;
+  name: string;
+  parent_id: string | null;
+  picked_at: string | null;
+  position: Generated<number>;
+  price_cents: Generated<number>;
+  price_item_id: string | null;
+  quantity: Generated<number>;
+  supplier: Generated<string>;
+  taxable: Generated<boolean>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+}
+
 export interface Memberships {
   company_id: string;
   created_at: Generated<string>;
@@ -160,12 +518,164 @@ export interface Memberships {
   user_id: string;
 }
 
+export interface Payments {
+  amount_cents: number;
+  check_number: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  job_id: string;
+  kind: string;
+  method: string;
+  note: Generated<string>;
+  paid_on: string;
+  refund_of: string | null;
+  request_id: string | null;
+  updated_at: Generated<string>;
+}
+
+export interface PhoneLines {
+  about: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  forward_to: Generated<string>;
+  id: Generated<string>;
+  language: Generated<string>;
+  mode: Generated<string>;
+  number: string;
+  updated_at: Generated<string>;
+}
+
+export interface PriceCategories {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  kind: ItemKind;
+  name: string;
+  position: Generated<number>;
+  updated_at: Generated<string>;
+}
+
+export interface PriceItemCosts {
+  company_id: string;
+  cost_cents: number;
+  created_at: Generated<string>;
+  price_item_id: string;
+  updated_at: Generated<string>;
+}
+
+export interface PriceItems {
+  category_id: string | null;
+  code: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  description: Generated<string>;
+  favorite: Generated<boolean>;
+  id: Generated<string>;
+  kind: ItemKind;
+  last_used_at: string | null;
+  name: string;
+  /**
+   * null: the price is not set yet
+   */
+  price_cents: number | null;
+  request_id: string | null;
+  taxable: Generated<boolean>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+}
+
+export interface PriceItemSuppliers {
+  company_id: string;
+  cost_cents: number;
+  created_at: Generated<string>;
+  price_item_id: string;
+  priced_at: Generated<string>;
+  supplier_id: string;
+  updated_at: Generated<string>;
+}
+
+export interface SavedViews {
+  company_id: string;
+  created_at: Generated<string>;
+  id: Generated<string>;
+  name: string;
+  query: string;
+  user_id: Generated<string>;
+}
+
+export interface Suppliers {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  name: string;
+  updated_at: Generated<string>;
+}
+
+export interface WebhookDeliveries {
+  attempts: Generated<number>;
+  code: number | null;
+  company_id: string;
+  created_at: Generated<string>;
+  delivered_at: string | null;
+  id: Generated<number>;
+  next_at: Generated<string>;
+  payload: Json;
+  webhook_id: string;
+}
+
+export interface Webhooks {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  events: string[];
+  id: Generated<string>;
+  url: string;
+}
+
 export interface DB {
   activity_events: ActivityEvents;
   addresses: Addresses;
+  api_keys: ApiKeys;
+  calls: Calls;
   companies: Companies;
+  company_logos: CompanyLogos;
+  credentials: Credentials;
+  customer_assets: CustomerAssets;
   customer_contacts: CustomerContacts;
   customers: Customers;
+  document_counters: DocumentCounters;
+  document_links: DocumentLinks;
+  document_revisions: DocumentRevisions;
+  estimate_options: EstimateOptions;
+  estimates: Estimates;
+  import_records: ImportRecords;
+  imports: Imports;
   invitations: Invitations;
+  invoices: Invoices;
+  job_assignees: JobAssignees;
+  job_files: JobFiles;
+  job_money: JobMoney;
+  job_templates: JobTemplates;
+  jobs: Jobs;
+  leads: Leads;
+  line_item_costs: LineItemCosts;
+  line_items: LineItems;
   memberships: Memberships;
+  payments: Payments;
+  phone_lines: PhoneLines;
+  price_categories: PriceCategories;
+  price_item_costs: PriceItemCosts;
+  price_item_suppliers: PriceItemSuppliers;
+  price_items: PriceItems;
+  saved_views: SavedViews;
+  suppliers: Suppliers;
+  webhook_deliveries: WebhookDeliveries;
+  webhooks: Webhooks;
 }

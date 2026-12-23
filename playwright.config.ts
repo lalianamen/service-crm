@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3100;
-// The same build with registration closed, the way the real site runs.
+// The same build with registration closed and without the assistant, the way the real site runs.
 const closedPort = 3101;
 export const SETUP_TOKEN = "test-setup-token";
 const env = (p: number) => ({
@@ -14,7 +14,12 @@ const env = (p: number) => ({
   MAIL_FROM: "Service CRM <no-reply@example.com>",
   GOOGLE_CLIENT_ID: "test-client",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
+  FILES_URL: "http://127.0.0.1:54332/crm-files",
+  FILES_KEY_ID: "local",
+  FILES_SECRET: "local",
+  FILES_REGION: "us-east-2",
   GEOAPIFY_API_KEY: "test-key",
+  TWILIO_AUTH_TOKEN: "test-token",
   NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL("tests/e2e/fake-services.mjs")}`,
 });
 
@@ -31,10 +36,11 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testMatch: /desktop/ },
   ],
   webServer: [
+    { command: "npm run files", url: "http://127.0.0.1:54332/", reuseExistingServer: !process.env.CI },
     {
       command: `npm run build && npm run start -- --port ${port} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${port}/login`,
-      env: { ...env(port), SIGNUP: "open" },
+      env: { ...env(port), SIGNUP: "open", ANTHROPIC_API_KEY: "test-key" },
       timeout: 180_000,
       reuseExistingServer: !process.env.CI,
     },

@@ -107,3 +107,43 @@ test("a business keeps its office address, a homeowner's address is not an offic
   await expect(page.getByRole("radio", { name: "Компания" })).toBeChecked();
   await expect(office.nth(0)).toBeChecked();
 });
+
+test("an address is suggested while typing and by location, and can always be typed by hand", async ({ page, context }) => {
+  await registerWithCompany(page, "Адрес", "Подсказки");
+  await page.goto("/customers/new");
+  const street = page.getByLabel("Улица и дом");
+  const zip = page.getByLabel("ZIP");
+  await page.getByLabel("Имя", { exact: true }).fill("Анна");
+
+  await street.pressSequentially("1200 S Test");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await street.press("ArrowDown");
+  await street.press("Enter");
+  await expect(street).toHaveValue("1200 S Test Blvd");
+  await expect(page.getByLabel("Город")).toHaveValue("Glendale");
+  await expect(page.getByLabel("Штат")).toHaveValue("CA");
+  await expect(zip).toHaveValue("91204");
+  await expect(page.getByRole("option")).toHaveCount(0);
+
+  // the street is known, the house is not: the number stays, the ZIP is not guessed
+  await street.fill("999 S Test");
+  await page.getByRole("option", { name: /999 S Test Blvd/ }).click();
+  await expect(zip).toHaveValue("");
+  await expect(page.getByText("впишите ZIP")).toBeVisible();
+
+  await context.clearPermissions();
+  await page.getByRole("button", { name: "Я на месте" }).click();
+  await expect(page.getByText("Нет доступа к местоположению")).toBeVisible();
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 34.1, longitude: -118.2 });
+  await page.getByRole("button", { name: "Я на месте" }).click();
+  await page.getByRole("option", { name: /702 S Test Blvd/ }).click();
+  await expect(street).toHaveValue("702 S Test Blvd");
+  await expect(zip).toHaveValue("91205");
+
+  await street.fill("5 Broken Way");
+  await expect(page.getByText("Подсказки сейчас недоступны")).toBeVisible();
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Анна" })).toBeVisible();
+  await expect(page.getByText("5 Broken Way").first()).toBeVisible();
+});

@@ -219,6 +219,17 @@
     "is_office": "This is the office, for invoices",
     "officeHint": "Enter only the office address, it goes on invoices. Leave out job addresses: you will give one in each job."
   },
+  "addressSearch": {
+    "list": "Addresses found",
+    "here": "I'm here",
+    "locating": "Locating…",
+    "credit": "Address suggestions:",
+    "searchDown": "Suggestions are not available now. Type the address by hand.",
+    "nothingHere": "No addresses found nearby. Type the address by hand.",
+    "locationDenied": "No access to your location. Allow it for this site in the phone settings, or type the address by hand.",
+    "locationFailed": "Could not find where you are. Try again, or type the address by hand.",
+    "checkZip": "Check the house number and add the ZIP: the exact address is not in the directory."
+  },
   "fieldErrors": {
     "name_company_or_phone_required": "Enter a name, a company or a phone",
     "bad_email": "Check the email",

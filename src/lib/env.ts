@@ -24,6 +24,10 @@ export const env = {
     const [clientId, clientSecret] = [process.env.GOOGLE_CLIENT_ID, process.env.GOOGLE_CLIENT_SECRET];
     return clientId && clientSecret ? { clientId, clientSecret } : null;
   },
+  /** Without this key addresses are typed by hand, with no suggestions. */
+  get geoapifyKey() {
+    return process.env.GEOAPIFY_API_KEY || null;
+  },
   /** Without a mail server the site works, but cannot send password links. */
   get smtpUrl() {
     return process.env.SMTP_URL || null;

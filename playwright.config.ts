@@ -14,7 +14,8 @@ const env = (p: number) => ({
   MAIL_FROM: "Service CRM <no-reply@example.com>",
   GOOGLE_CLIENT_ID: "test-client",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
-  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL("tests/e2e/fake-google.mjs")}`,
+  GEOAPIFY_API_KEY: "test-key",
+  NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL("tests/e2e/fake-services.mjs")}`,
 });
 
 export default defineConfig({

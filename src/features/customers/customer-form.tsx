@@ -14,9 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { customerSchema, type CustomerData, type CustomerInput } from "@/schemas/customer";
 import { saveCustomer, type Duplicate } from "@/server/customer-actions";
+import type { FoundAddress } from "@/lib/address";
 import type { ErrorCode } from "@/server/result";
 import type en from "../../../messages/en.json";
 import { PayerField } from "./payer-field";
+import { StreetField } from "./street-field";
 
 const emptyContact = (type: "phone" | "email") => ({ id: null, type, label: "", value: "", is_primary: false });
 const emptyAddress = { id: null, street: "", unit: "", city: "", state: "CA", zip: "", note: "", is_office: false };
@@ -37,12 +39,13 @@ export const emptyCustomer: CustomerInput = {
   addresses: [emptyAddress],
 };
 
-export function CustomerForm({ id, requestId, initial, payer, sources }: {
+export function CustomerForm({ id, requestId, initial, payer, sources, addressSearch }: {
   id: string | null;
   requestId: string;
   initial: CustomerInput;
   payer: { id: string; display_name: string } | null;
   sources: string[];
+  addressSearch: boolean;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -111,6 +114,10 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
     all.forEach((c, i) => {
       if (c.type === all[index].type) setValue(`contacts.${i}.is_primary`, i === index, { shouldDirty: true });
     });
+  };
+  const fillAddress = (index: number, { street, city, state, zip }: FoundAddress) => {
+    for (const [name, value] of Object.entries({ street, city, state, zip }) as [keyof FoundAddress & "street", string][])
+      setValue(`addresses.${index}.${name}`, value, { shouldDirty: true, shouldValidate: formState.isSubmitted });
   };
   const setOffice = (index: number) =>
     getValues("addresses").forEach((a, i) => {
@@ -195,7 +202,17 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
         <ul className="grid gap-6">
           {addresses.fields.map((address, i) => (
             <li key={address.key} className="grid grid-cols-6 gap-3">
-              {input(`addresses.${i}.street`, t("customerForm.street"), { className: "col-span-6 sm:col-span-4" })}
+              {addressSearch ? (
+                <StreetField
+                  id={`addresses-${i}-street`}
+                  label={t("customerForm.street")}
+                  error={message(`addresses.${i}.street`)}
+                  field={register(`addresses.${i}.street`)}
+                  onPick={(found) => fillAddress(i, found)}
+                />
+              ) : (
+                input(`addresses.${i}.street`, t("customerForm.street"), { className: "col-span-6 sm:col-span-4" })
+              )}
               {input(`addresses.${i}.unit`, t("customerForm.unit"), { className: "col-span-6 sm:col-span-2" })}
               {input(`addresses.${i}.city`, t("customerForm.city"), { className: "col-span-6 sm:col-span-3" })}
               {input(`addresses.${i}.state`, t("customerForm.state"), { className: "col-span-2 sm:col-span-1" })}
@@ -218,6 +235,13 @@ export function CustomerForm({ id, requestId, initial, payer, sources }: {
           <Plus aria-hidden />
           {t("customerForm.addAddress")}
         </Button>
+        {addressSearch && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {t("addressSearch.credit")}{" "}
+            <a href="https://www.geoapify.com/" target="_blank" className="underline underline-offset-2">Powered by Geoapify</a>,{" "}
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" className="underline underline-offset-2">© OpenStreetMap contributors</a>
+          </p>
+        )}
       </Panel>
 
       <details className="group rounded-xl border bg-card" open={id !== null}>

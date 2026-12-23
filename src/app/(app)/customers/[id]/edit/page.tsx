@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PageHeader } from "@/components/panel";
 import { CustomerForm } from "@/features/customers/customer-form";
+import { env } from "@/lib/env";
 import { getCustomer, getSources } from "@/server/customers";
 
 export default async function EditCustomerPage({ params }: PageProps<"/customers/[id]/edit">) {
@@ -18,6 +19,7 @@ export default async function EditCustomerPage({ params }: PageProps<"/customers
         requestId={randomUUID()}
         payer={customer.billsTo}
         sources={sources}
+        addressSearch={env.geoapifyKey !== null}
         initial={{
           first_name: customer.first_name,
           last_name: customer.last_name,

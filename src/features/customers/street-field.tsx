@@ -9,17 +9,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { FoundAddress } from "@/lib/address";
 import { cn } from "@/lib/utils";
-import { addressesAt, suggestAddresses, type AddressAnswer } from "@/server/address-actions";
+import { addressesAt, confirmZip, suggestAddresses, type AddressAnswer } from "@/server/address-actions";
 
-type Note = "searchDown" | "nothingHere" | "locationDenied" | "locationFailed" | "checkZip" | "locating";
+type Note = "searchDown" | "nothingHere" | "locationDenied" | "locationFailed" | "addZip" | "checkZip" | "locating";
 
 /** The street, with suggestions while typing and by the location of the phone. Anything typed by hand is kept. */
-export function StreetField({ id, label, error, field, onPick }: {
+export function StreetField({ id, label, error, field, onPick, onZip }: {
   id: string;
   label: string;
   error?: string;
   field: UseFormRegisterReturn;
   onPick: (address: FoundAddress) => void;
+  /** The right ZIP for the address just picked. */
+  onZip: (address: FoundAddress, zip: string) => void;
 }) {
   const t = useTranslations("addressSearch");
   const [found, setFound] = useState<FoundAddress[]>([]);
@@ -61,16 +63,20 @@ export function StreetField({ id, label, error, field, onPick }: {
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
     );
   };
-  const pick = (address: FoundAddress) => {
-    restart();
+  const pick = async (address: FoundAddress) => {
+    const mine = restart();
     onPick(address);
-    if (!address.zip) setNote("checkZip");
+    const { street, city, state, zip } = address;
+    const confirmed = await confirmZip({ street, city, state, zip }).catch(() => null);
+    if (turn.current !== mine) return;
+    if (confirmed) onZip(address, confirmed);
+    else setNote(zip ? "checkZip" : "addZip");
   };
   const keys = (event: KeyboardEvent) => {
     if (!found.length) return;
     if (event.key === "ArrowDown") setActive((active + 1) % found.length);
     else if (event.key === "ArrowUp") setActive((active <= 0 ? found.length : active) - 1);
-    else if (event.key === "Enter" && active >= 0) pick(found[active]);
+    else if (event.key === "Enter" && active >= 0) void pick(found[active]);
     else if (event.key === "Escape") restart();
     else return;
     event.preventDefault();
@@ -111,12 +117,12 @@ export function StreetField({ id, label, error, field, onPick }: {
             aria-selected={i === active}
             // keeps the cursor, and the keyboard of the phone, in the field
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => pick(address)}
+            onClick={() => void pick(address)}
             className="flex min-h-11 cursor-pointer flex-col justify-center px-3 py-1.5 break-words hover:bg-accent aria-selected:bg-accent"
           >
             {address.street}
             <span className="text-sm text-muted-foreground">
-              {[address.city, [address.state, address.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")}
+              {[address.city, address.state].filter(Boolean).join(", ")}
             </span>
           </li>
         ))}

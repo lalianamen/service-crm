@@ -15,9 +15,10 @@ const SUFFIXES: Record<string, string> = {
 export function shortStreet(name: string) {
   const words = name.trim().split(/\s+/);
   const last = words.length - 1;
-  // "Avenue Of The Stars" and "West Boulevard" keep the word that is the name itself
-  if (last > 0) words[last] = SUFFIXES[words[last].toLowerCase()] ?? words[last];
-  if (last > 1) words[0] = DIRECTIONS[words[0].toLowerCase()] ?? words[0];
+  const suffix = SUFFIXES[words[last].toLowerCase()];
+  // "Avenue of the Stars" and "West Boulevard" keep the word that is the name itself
+  if (last > 0 && suffix) words[last] = suffix;
+  if (last > (suffix ? 1 : 0)) words[0] = DIRECTIONS[words[0].toLowerCase()] ?? words[0];
   return words.join(" ");
 }
 
@@ -32,17 +33,38 @@ export function readAddresses(json: unknown, typed = ""): FoundAddress[] {
   const found = new Map<string, FoundAddress>();
   for (const place of answer.parse(json).results) {
     if (!place.street) continue;
-    const exact = Boolean(place.housenumber);
+    // Not finding the house, the directory offers its neighbors. The number typed by the person wins.
+    const exact = Boolean(place.housenumber) && (!typedNumber || parseInt(place.housenumber!) === parseInt(typedNumber));
     const address = {
-      street: [place.housenumber ?? typedNumber, shortStreet(place.street)].filter(Boolean).join(" "),
+      street: [exact ? place.housenumber : typedNumber, shortStreet(place.street)].filter(Boolean).join(" "),
       city: place.city ?? "",
       state: place.state_code ?? "",
-      // A long street has several ZIP codes. Without the house it would be a guess.
-      zip: exact ? (place.postcode ?? "") : "",
+      // A long street has several ZIP codes: without the house it would be a guess. Some houses come with "91204;91206".
+      zip: exact && /^\d{5}$/.test(place.postcode ?? "") ? place.postcode! : "",
       exact,
     };
-    const key = `${address.street}|${address.city}|${address.zip}`.toLowerCase();
-    if (!found.has(key)) found.set(key, address);
+    // The directory often holds one house several times with different ZIP codes, see readZip.
+    const key = `${address.street}|${address.city}`.toLowerCase();
+    const known = found.get(key);
+    if (!known) found.set(key, address);
+    else if (exact && !known.exact) Object.assign(known, address);
   }
-  return [...found.values()];
+  const all = [...found.values()];
+  // by location a street without a house is only noise next to real houses
+  const houses = typed ? [] : all.filter((a) => a.exact);
+  return houses.length ? houses : all;
+}
+
+const matches = z.object({
+  result: z.object({ addressMatches: z.array(z.object({ matchedAddress: z.string() })) }),
+});
+
+/** The ZIP code in an answer of the US Census, if it found this very street and house and is sure. */
+export function readZip(json: unknown, street: string): string | null {
+  const zips = matches
+    .parse(json)
+    .result.addressMatches.map((m) => m.matchedAddress.split(",").map((part) => part.trim()))
+    .filter((parts) => parts[0].toLowerCase() === street.toLowerCase())
+    .map((parts) => parts[parts.length - 1]);
+  return new Set(zips).size === 1 ? zips[0] : null;
 }

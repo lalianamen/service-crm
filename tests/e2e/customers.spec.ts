@@ -139,7 +139,7 @@ test("an address is suggested while typing and by location, and can always be ty
   await page.getByRole("button", { name: "Я на месте" }).click();
   await page.getByRole("option", { name: /702 S Test Blvd/ }).click();
   await expect(street).toHaveValue("702 S Test Blvd");
-  await expect(zip).toHaveValue("91205");
+  await expect(zip).toHaveValue("91206");
 
   await street.fill("5 Broken Way");
   await expect(page.getByText("Подсказки сейчас недоступны")).toBeVisible();

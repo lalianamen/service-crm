@@ -10,10 +10,19 @@ function addresses(url) {
   return Response.json({ results: text.includes("S Test") ? [place("1200", "91204"), place("1200", "91204")] : [] });
 }
 
+// The official ZIP of 702 differs from the one in the directory, and 999 is not known at all.
+function census(url) {
+  const { searchParams } = new URL(url);
+  const zip = { 1200: "91204", 702: "91206" }[parseInt(searchParams.get("street"))];
+  const found = zip && searchParams.has("city") ? [{ matchedAddress: `${searchParams.get("street").toUpperCase()}, GLENDALE, CA, ${zip}` }] : [];
+  return Response.json({ result: { addressMatches: found } });
+}
+
 const real = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input instanceof Request ? input.url : input);
   if (url.startsWith("https://api.geoapify.com/")) return addresses(url);
+  if (url.startsWith("https://geocoding.geo.census.gov/")) return census(url);
   if (url !== "https://oauth2.googleapis.com/token") return real(input, init);
   const body = new URLSearchParams(String(init?.body ?? (input instanceof Request ? await input.text() : "")));
   // the test code is the profile itself; the token is read without checking its signature, as it comes from Google directly

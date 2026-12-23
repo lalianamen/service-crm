@@ -209,6 +209,10 @@ export function CustomerForm({ id, requestId, initial, payer, sources, addressSe
                   error={message(`addresses.${i}.street`)}
                   field={register(`addresses.${i}.street`)}
                   onPick={(found) => fillAddress(i, found)}
+                  onZip={(found, zip) => {
+                    // not over a ZIP the person has typed meanwhile
+                    if (getValues(`addresses.${i}.zip`) === found.zip) setValue(`addresses.${i}.zip`, zip, { shouldDirty: true });
+                  }}
                 />
               ) : (
                 input(`addresses.${i}.street`, t("customerForm.street"), { className: "col-span-6 sm:col-span-4" })

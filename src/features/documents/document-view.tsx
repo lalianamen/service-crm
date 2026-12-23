@@ -14,7 +14,7 @@ export function DocumentView({ snapshot: s, logo, footer }: { snapshot: Snapshot
       <header className="flex flex-wrap items-start justify-between gap-6">
         <div className="min-w-0">
           {/* eslint-disable-next-line @next/next/no-img-element -- the picture is inside the page already */}
-          {logo && <img src={`data:image/png;base64,${logo}`} alt="" className="mb-3 max-h-20 max-w-56 object-contain" />}
+          {logo && <img src={`data:image/png;base64,${logo}`} alt="" className="mb-3 max-h-28 max-w-56 object-contain" />}
           <p className="text-lg font-semibold break-words">{s.issuer.name}</p>
           {issuerLines(s).map((line) => <p key={line} className="text-sm break-words text-[#51646f]">{line}</p>)}
         </div>

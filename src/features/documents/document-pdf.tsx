@@ -40,7 +40,7 @@ function Sheet({ snapshot: s, logo }: { snapshot: Snapshot; logo: string | null 
         <View style={c.row}>
           <View style={{ flex: 1 }}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- a picture of a PDF has no alt */}
-            {logo && <Image src={`data:image/png;base64,${logo}`} style={{ maxHeight: 60, maxWidth: 170, objectFit: "contain", objectPosition: "left", marginBottom: 8, alignSelf: "flex-start" }} />}
+            {logo && <Image src={`data:image/png;base64,${logo}`} style={{ maxHeight: 84, maxWidth: 170, objectFit: "contain", objectPosition: "left", marginBottom: 8, alignSelf: "flex-start" }} />}
             <Text style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3 }}>{s.issuer.name}</Text>
             {issuerLines(s).map((line) => <Text key={line} style={c.small}>{line}</Text>)}
           </View>

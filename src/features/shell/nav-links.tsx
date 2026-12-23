@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Menu, Plus } from "lucide-react";
-import { useState } from "react";
+import { ClipboardCheck, ClipboardList, Menu, Plus, UserPlus } from "lucide-react";
+import { useState, type ReactElement } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { buttonClass } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/server/context";
 import { isActive, isSoon, navFor } from "./nav";
@@ -49,15 +50,43 @@ export function SideNav({ role }: { role: Role }) {
   );
 }
 
+const creatable = [
+  { key: "doneJob", href: "/jobs/new?done=1", icon: ClipboardCheck },
+  { key: "newJob", href: "/jobs/new", icon: ClipboardList },
+  { key: "newCustomer", href: "/customers/new", icon: UserPlus },
+] as const;
+
+/** What can be made, from any ready section. The trigger is a button of the header or a tab of the phone menu. */
+function CreateMenu({ trigger }: { trigger: ReactElement }) {
+  const t = useTranslations("nav");
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={trigger} />
+      <DropdownMenuContent align="end" className="w-64">
+        {creatable.map(({ key, href, icon: Icon }) => (
+          <DropdownMenuItem key={key} className="min-h-12 gap-3 px-3 text-base" render={<Link href={href} />}>
+            <Icon className="size-5" aria-hidden />
+            {t(key)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** The button in the header of a computer. */
-export function NewCustomerLink() {
+export function CreateButton() {
   const t = useTranslations("nav");
   if (isSoon(usePathname())) return null;
   return (
-    <Link href="/customers/new" className={buttonClass({ className: "ml-auto hidden md:inline-flex" })}>
-      <Plus aria-hidden />
-      {t("newCustomer")}
-    </Link>
+    <CreateMenu
+      trigger={
+        <Button className="ml-auto hidden md:inline-flex">
+          <Plus aria-hidden />
+          {t("create")}
+        </Button>
+      }
+    />
   );
 }
 
@@ -85,12 +114,16 @@ export function BottomNav({ role }: { role: Role }) {
         </Link>
       ))}
       {manager && !isSoon(pathname) && (
-        <Link href="/customers/new" aria-label={t("newCustomer")} className={cn(tab, "text-foreground")}>
-          <span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Plus className="size-5" aria-hidden />
-          </span>
-          {t("create")}
-        </Link>
+        <CreateMenu
+          trigger={
+            <button type="button" className={cn(tab, "text-foreground")}>
+              <span className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground">
+                <Plus className="size-5" aria-hidden />
+              </span>
+              {t("create")}
+            </button>
+          }
+        />
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger className={cn(tab, "text-muted-foreground")}>

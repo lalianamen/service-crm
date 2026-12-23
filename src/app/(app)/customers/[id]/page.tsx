@@ -1,25 +1,28 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Mail, MapPin, MessageSquare, Pencil, Phone } from "lucide-react";
+import { Mail, MapPin, MessageSquare, Pencil, Phone, Plus } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PageHeader, Panel } from "@/components/panel";
 import { SubmitButton } from "@/components/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
+import { JobList } from "@/features/jobs/job-list";
 import { HistoryList } from "@/features/customers/history-list";
 import { formatPhone, phoneHref } from "@/lib/phone";
 import { setCustomerDeleted } from "@/server/customer-actions";
 import { requireCompany } from "@/server/context";
 import { getCustomer, getHistory } from "@/server/customers";
+import { listJobs } from "@/server/jobs";
 
 const HISTORY_LIMIT = 50;
 
 export default async function CustomerPage({ params }: PageProps<"/customers/[id]">) {
   const { id } = await params;
   const customer = await getCustomer(id);
-  const [{ company }, history, t, format] = await Promise.all([
+  const [{ company }, history, jobs, t, format] = await Promise.all([
     requireCompany(),
     getHistory({ type: "customer", id: customer.id }, HISTORY_LIMIT),
+    listJobs({ customerId: customer.id }),
     getTranslations(),
     getFormatter(),
   ]);
@@ -74,6 +77,25 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             <Badge className="bg-warning text-warning-foreground">{t("customers.needsDetails")}</Badge>
           </div>
         )}
+        <section className="grid gap-3">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">{t("jobs.title")}</h2>
+            {!customer.deleted_at && !customer.do_not_service && (
+              <Link href={`/jobs/new?customer=${customer.id}`} className={buttonClass()}>
+                <Plus aria-hidden />
+                {t("jobs.new")}
+              </Link>
+            )}
+          </div>
+          {jobs.rows.length ? (
+            <JobList jobs={jobs.rows} timezone={company.timezone} showCustomer={false} />
+          ) : (
+            <p className="text-muted-foreground">{t("jobs.noJobs")}</p>
+          )}
+          {jobs.total > jobs.rows.length && (
+            <Link href={`/jobs?q=${encodeURIComponent(customer.display_name)}`} className="text-primary underline underline-offset-4">{t("jobs.all")}</Link>
+          )}
+        </section>
         <div className="grid gap-4 md:grid-cols-2 md:items-start">
           <div className="grid gap-4">
             <Panel title={t("customers.contact")}>

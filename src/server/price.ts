@@ -1,0 +1,118 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { sql } from "kysely";
+import { z } from "zod";
+import type { Db } from "@/lib/db";
+import type { ItemKind } from "@/schemas/job";
+import type { PriceListQuery } from "@/schemas/price";
+import { MANAGERS, requireCompany } from "./context";
+
+export const PRICE_PAGE = 50;
+
+const wordsOf = (text: string) =>
+  text.toLowerCase().split(/\s+/).filter(Boolean).map((word) => `%${word.replace(/[\\%_]/g, "\\$&")}%`);
+
+function itemsOf(q: Db, companyId: string, kind: ItemKind, text: string) {
+  let query = q
+    .selectFrom("price_items as i")
+    .leftJoin("price_item_costs as c", "c.price_item_id", "i.id")
+    .leftJoin("price_categories as g", (join) => join.onRef("g.id", "=", "i.category_id").on("g.deleted_at", "is", null))
+    .where("i.company_id", "=", companyId)
+    .where("i.kind", "=", kind);
+  for (const word of wordsOf(text))
+    query = query.where((e) => e(sql`lower(concat_ws(' ', i.name, i.code, i.description, g.name))`, "like", word));
+  return query;
+}
+
+export async function listPriceItems(query: PriceListQuery) {
+  const { db, company } = await requireCompany(MANAGERS);
+  return db(async (q) => {
+    const rows = await itemsOf(q, company.id, query.kind, query.q)
+      .where("i.deleted_at", query.filter === "deleted" ? "is not" : "is", null)
+      .$if(query.filter === "no_price", (e) => e.where("i.price_cents", "is", null))
+      .$if(query.filter === "favorite", (e) => e.where("i.favorite", "=", true))
+      .$if(Boolean(query.category), (e) => e.where("i.category_id", "=", query.category!))
+      .select(["i.id", "i.name", "i.code", "i.unit", "i.price_cents", "i.favorite", "i.deleted_at", "c.cost_cents", "g.name as category"])
+      .select(sql<number>`count(*) over ()`.as("total"))
+      .orderBy(sql`lower(i.name)`)
+      .orderBy("i.id")
+      .limit(PRICE_PAGE)
+      .offset((query.page - 1) * PRICE_PAGE)
+      .execute();
+    return { rows, total: rows[0]?.total ?? 0, categories: await categoriesOf(q, company.id, query.kind) };
+  });
+}
+
+function categoriesOf(q: Db, companyId: string, kind: ItemKind) {
+  return q
+    .selectFrom("price_categories")
+    .select(["id", "name"])
+    .where("company_id", "=", companyId)
+    .where("kind", "=", kind)
+    .where("deleted_at", "is", null)
+    .orderBy("position")
+    .orderBy("name")
+    .execute();
+}
+export async function getCategories(kind: ItemKind) {
+  const { db, company } = await requireCompany(MANAGERS);
+  return db((q) => categoriesOf(q, company.id, kind));
+}
+
+export async function getPriceItem(id: string) {
+  const { db, company } = await requireCompany(MANAGERS);
+  if (!z.uuid().safeParse(id).success) notFound();
+  const item = await db((q) =>
+    q
+      .selectFrom("price_items as i")
+      .leftJoin("price_item_costs as c", "c.price_item_id", "i.id")
+      .selectAll("i")
+      .select("c.cost_cents")
+      .where("i.company_id", "=", company.id)
+      .where("i.id", "=", id)
+      .executeTakeFirst(),
+  );
+  return item ?? notFound();
+}
+
+export type PriceSuggestion = {
+  id: string;
+  name: string;
+  description: string;
+  unit: string;
+  price_cents: number | null;
+  cost_cents: number | null;
+  taxable: boolean;
+};
+
+/** For a block of a job: favorites, then recently used. Not an action by itself, see price-actions. */
+export async function suggestPriceItems(kind: ItemKind, text: string): Promise<PriceSuggestion[]> {
+  const { db, company } = await requireCompany(MANAGERS);
+  return db((q) =>
+    itemsOf(q, company.id, kind, text)
+      .where("i.deleted_at", "is", null)
+      .select(["i.id", "i.name", "i.description", "i.unit", "i.price_cents", "i.taxable", "c.cost_cents"])
+      .orderBy("i.favorite", "desc")
+      .orderBy("i.last_used_at", (o) => o.desc().nullsLast())
+      .orderBy(sql`lower(i.name)`)
+      .limit(8)
+      .execute(),
+  );
+}
+
+/** Prices of these items in the price list now. Removed items are left out. */
+export async function currentPrices(ids: (string | null)[]): Promise<Record<string, number | null>> {
+  const { db, company } = await requireCompany(MANAGERS);
+  const wanted = ids.filter((id) => id !== null);
+  if (!wanted.length) return {};
+  const rows = await db((q) =>
+    q
+      .selectFrom("price_items")
+      .select(["id", "price_cents"])
+      .where("company_id", "=", company.id)
+      .where("deleted_at", "is", null)
+      .where("id", "in", wanted)
+      .execute(),
+  );
+  return Object.fromEntries(rows.map((r) => [r.id, r.price_cents]));
+}

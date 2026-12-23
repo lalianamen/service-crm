@@ -8,6 +8,10 @@ const KNOWN = [
   "invitation_invalid",
   "too_many_companies",
   "name_company_or_phone_required",
+  "do_not_service",
+  "job_changed",
+  "bad_date",
+  "bad_step",
 ] as const;
 export type ErrorCode =
   | (typeof KNOWN)[number]

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
+import { AddressCredit } from "@/components/address-credit";
 import { Field } from "@/components/field";
 import { FormMessage } from "@/components/form-message";
 import { Panel } from "@/components/panel";
@@ -239,13 +240,7 @@ export function CustomerForm({ id, requestId, initial, payer, sources, addressSe
           <Plus aria-hidden />
           {t("customerForm.addAddress")}
         </Button>
-        {addressSearch && (
-          <p className="mt-3 text-xs text-muted-foreground">
-            {t("addressSearch.credit")}{" "}
-            <a href="https://www.geoapify.com/" target="_blank" className="underline underline-offset-2">Powered by Geoapify</a>,{" "}
-            <a href="https://www.openstreetmap.org/copyright" target="_blank" className="underline underline-offset-2">© OpenStreetMap contributors</a>
-          </p>
-        )}
+        {addressSearch && <AddressCredit />}
       </Panel>
 
       <details className="group rounded-xl border bg-card" open={id !== null}>

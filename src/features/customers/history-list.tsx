@@ -1,6 +1,25 @@
+import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { formatCents } from "@/domain/money";
 import type { HistoryEvent } from "@/server/customers";
 import en from "../../../messages/en.json";
+
+/** Everything one press of "Save" changed, in the order it happened. */
+function group(events: HistoryEvent[], together: boolean) {
+  const groups: HistoryEvent[][] = [];
+  for (const event of events) {
+    const last = groups.at(-1)?.[0];
+    if (last && last.created_at === event.created_at && (together || last.entity_id === event.entity_id) && last.actor_user_id === event.actor_user_id)
+      groups.at(-1)!.unshift(event);
+    else groups.push([event]);
+  }
+  return groups;
+}
+
+function mainEvent(all: HistoryEvent[]) {
+  const whole = all.filter((e) => !/^(item|assignee|contact|address)_/.test(e.event_type));
+  return whole.find((e) => e.entity_type === "job") ?? whole[0] ?? all.find((e) => e.entity_type === "job") ?? all[0];
+}
 
 type Change = { from: unknown; to: unknown };
 
@@ -18,9 +37,16 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
   const value = (v: unknown, field: string): string => {
     if (v === null || v === undefined || v === "") return t("common.empty");
     if (typeof v === "boolean") return v ? t("common.yes") : t("common.no");
+    if (field.endsWith("_cents")) return formatCents(Number(v));
+    if (field.endsWith("_at") || field === "scheduled_start")
+      return format.dateTime(new Date(String(v)), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
     const names: Record<string, Record<string, string>> = {
       type: { homeowner: t("customers.homeowner"), business: t("customers.business"), phone: t("customerForm.phone"), email: t("customerForm.email") },
       role: { owner: t("roles.owner"), office: t("roles.office"), technician: t("roles.technician") },
+      status: {
+        unscheduled: t("statuses.unscheduled"), scheduled: t("statuses.scheduled"), on_my_way: t("statuses.on_my_way"),
+        in_progress: t("statuses.in_progress"), completed: t("statuses.completed"), canceled: t("statuses.canceled"),
+      },
       industry: { hvac: t("industries.hvac"), field: t("industries.field"), shop: t("industries.shop") },
       work_mode: { field: t("workModes.field"), shop: t("workModes.shop") },
     };
@@ -30,40 +56,52 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
   return (
     <>
       <ol className="grid gap-4">
-        {events.map((event) => {
-          const data = event.data as { label?: string; changes?: Record<string, Change> };
-          const title = `${event.entity_type}_${event.event_type}`;
-          const created = event.event_type.endsWith("created");
-          const changes = Object.entries(data.changes ?? {}).filter(
-            // the payer is stored as an id, which says nothing to a reader
-            ([field]) => field in en.fields && field !== "bills_to_customer_id",
-          );
+        {group(events, Boolean(showSubject)).map((all) => {
+          // in a list of everything one line for a save is enough: the job or the customer itself, not each part of it
+          const shown = showSubject ? [mainEvent(all)] : all;
           return (
-            <li key={event.id} className="border-l-2 border-border pl-3">
-              <p className="font-medium">
-                {title in en.history ? t(`history.${title as "customer_created"}`) : title}
-                {showSubject && data.label && <span className="break-words">: {data.label}</span>}
-              </p>
+            <li key={all[0].id} className="border-l-2 border-border pl-3">
+              {shown.map((event) => {
+                const data = event.data as { label?: string; changes?: Record<string, Change> };
+                const title = `${event.entity_type}_${event.event_type}`;
+                const created = event.event_type.endsWith("created");
+                const part = /^(item|assignee)_/.test(event.event_type);
+                const changes = part && created && event.event_type.startsWith("assignee") ? [] : Object.entries(data.changes ?? {}).filter(
+                  // the payer is stored as an id, which says nothing to a reader; the name of a part is in its title
+                  ([field]) => field in en.fields && field !== "bills_to_customer_id" && !(part && created && field === "name"),
+                );
+                const label = showSubject && event.entity_type === "job" ? (
+                  <Link href={`/jobs/${event.entity_id}`} className="underline underline-offset-4">{data.label}</Link>
+                ) : data.label;
+                return (
+                  <div key={event.id} className="mt-2 first:mt-0">
+                    <p className="font-medium">
+                      {title in en.history ? t(`history.${title as "customer_created"}`) : title}
+                      {(showSubject || part) && data.label && <span className="break-words">: {label}</span>}
+                    </p>
+                    {!showSubject && changes.length > 0 && (
+                      <ul className="mt-1 text-sm break-words">
+                        {changes.map(([field, change]) => {
+                          const name = t(`fields.${field as keyof typeof en.fields}`);
+                          return (
+                            <li key={field}>
+                              {created
+                                ? t("history.set", { field: name, to: value(change.to, field) })
+                                : t("history.change", { field: name, from: value(change.from, field), to: value(change.to, field) })}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
               <p className="text-sm text-muted-foreground">
-                {event.actor_name || t("history.system")},{" "}
-                <time dateTime={event.created_at}>
-                  {format.dateTime(new Date(event.created_at), { dateStyle: "medium", timeStyle: "short", timeZone: timezone })}
+                {all[0].actor_name || t("history.system")},{" "}
+                <time dateTime={all[0].created_at}>
+                  {format.dateTime(new Date(all[0].created_at), { dateStyle: "medium", timeStyle: "short", timeZone: timezone })}
                 </time>
               </p>
-              {!showSubject && changes.length > 0 && (
-                <ul className="mt-1 text-sm break-words">
-                  {changes.map(([field, change]) => {
-                    const name = t(`fields.${field as keyof typeof en.fields}`);
-                    return (
-                      <li key={field}>
-                        {created
-                          ? t("history.set", { field: name, to: value(change.to, field) })
-                          : t("history.change", { field: name, from: value(change.from, field), to: value(change.to, field) })}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
             </li>
           );
         })}

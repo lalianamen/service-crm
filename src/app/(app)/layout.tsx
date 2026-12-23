@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { CompanySwitcher } from "@/features/shell/company-switcher";
-import { BottomNav, NewCustomerLink, SideNav } from "@/features/shell/nav-links";
+import { BottomNav, CreateButton, SideNav } from "@/features/shell/nav-links";
 import { requireCompany } from "@/server/context";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
@@ -31,7 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 <Search className="pointer-events-none absolute top-3 left-3 size-5 text-muted-foreground" aria-hidden />
                 <Input name="q" type="search" aria-label={t("search")} placeholder={t("search")} className="pl-10" />
               </form>
-              <NewCustomerLink />
+              <CreateButton />
             </>
           )}
         </header>

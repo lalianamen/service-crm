@@ -51,6 +51,7 @@ Stages: 1 foundation · 2 price list and jobs · 3 invoices and payments · 4 es
 | asset | Объект | what is repaired: an air conditioner, a customer's car |
 | estimate, option | Смета, вариант | offer with one or more variants |
 | job | Работа | the visit or the repair; carries the line items |
+| item kind: service / equipment / material | Работы / Оборудование / Материалы | the three blocks of a job and sections of the price list |
 | invoice, revision | Счёт, версия | an invoice and its frozen sent copies |
 | issuer | От имени | the company whose name and logo a document carries |
 | work mode: field / shop | Выезд / мастерская | where the job is done |

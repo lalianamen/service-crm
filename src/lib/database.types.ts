@@ -11,9 +11,15 @@ export type ContactType = "email" | "phone";
 
 export type CustomerType = "business" | "homeowner";
 
+export type DiscountType = "amount" | "percent";
+
 export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
   ? ColumnType<S, I | undefined, U>
   : ColumnType<T, T | undefined, T>;
+
+export type ItemKind = "equipment" | "material" | "service";
+
+export type JobStatus = "canceled" | "completed" | "in_progress" | "on_my_way" | "scheduled" | "unscheduled";
 
 export type Json = JsonValue;
 
@@ -131,6 +137,12 @@ export interface Customers {
   updated_at: Generated<string>;
 }
 
+export interface DocumentCounters {
+  company_id: string;
+  kind: string;
+  last_number: Generated<number>;
+}
+
 export interface Invitations {
   accepted_at: string | null;
   accepted_by: string | null;
@@ -148,6 +160,82 @@ export interface Invitations {
   token_hash: string;
 }
 
+export interface JobAssignees {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  job_id: string;
+  name: Generated<string>;
+  updated_at: Generated<string>;
+  user_id: string;
+}
+
+export interface Jobs {
+  address_note: Generated<string>;
+  city: Generated<string>;
+  company_id: string;
+  completed_at: string | null;
+  created_at: Generated<string>;
+  created_by: string | null;
+  customer_id: string;
+  deleted_at: string | null;
+  discount_cents: Generated<number>;
+  discount_type: Generated<DiscountType>;
+  /**
+   * Cents, or hundredths of a percent: 1000 is 10%
+   */
+  discount_value: Generated<number>;
+  id: Generated<string>;
+  note: Generated<string>;
+  number: number;
+  on_my_way_at: string | null;
+  request_id: string | null;
+  scheduled_end: string | null;
+  scheduled_start: string | null;
+  search_text: Generated<string>;
+  started_at: string | null;
+  state: Generated<string>;
+  status: Generated<JobStatus>;
+  street: Generated<string>;
+  subtotal_cents: Generated<number>;
+  tax_cents: Generated<number>;
+  tax_rate: Generated<number>;
+  title: Generated<string>;
+  total_cents: Generated<number>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+  work_mode: Generated<WorkMode>;
+  zip: Generated<string>;
+}
+
+export interface LineItemCosts {
+  company_id: string;
+  cost_cents: number;
+  created_at: Generated<string>;
+  job_id: string;
+  line_item_id: string;
+  updated_at: Generated<string>;
+}
+
+export interface LineItems {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  description: Generated<string>;
+  id: Generated<string>;
+  job_id: string;
+  kind: ItemKind;
+  name: string;
+  parent_id: string | null;
+  position: Generated<number>;
+  price_cents: Generated<number>;
+  price_item_id: string | null;
+  quantity: Generated<number>;
+  taxable: Generated<boolean>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+}
+
 export interface Memberships {
   company_id: string;
   created_at: Generated<string>;
@@ -160,12 +248,61 @@ export interface Memberships {
   user_id: string;
 }
 
+export interface PriceCategories {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  kind: ItemKind;
+  name: string;
+  position: Generated<number>;
+  updated_at: Generated<string>;
+}
+
+export interface PriceItemCosts {
+  company_id: string;
+  cost_cents: number;
+  created_at: Generated<string>;
+  price_item_id: string;
+  updated_at: Generated<string>;
+}
+
+export interface PriceItems {
+  category_id: string | null;
+  code: Generated<string>;
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  description: Generated<string>;
+  favorite: Generated<boolean>;
+  id: Generated<string>;
+  kind: ItemKind;
+  last_used_at: string | null;
+  name: string;
+  /**
+   * null: the price is not set yet
+   */
+  price_cents: number | null;
+  request_id: string | null;
+  taxable: Generated<boolean>;
+  unit: Generated<string>;
+  updated_at: Generated<string>;
+}
+
 export interface DB {
   activity_events: ActivityEvents;
   addresses: Addresses;
   companies: Companies;
   customer_contacts: CustomerContacts;
   customers: Customers;
+  document_counters: DocumentCounters;
   invitations: Invitations;
+  job_assignees: JobAssignees;
+  jobs: Jobs;
+  line_item_costs: LineItemCosts;
+  line_items: LineItems;
   memberships: Memberships;
+  price_categories: PriceCategories;
+  price_item_costs: PriceItemCosts;
+  price_items: PriceItems;
 }

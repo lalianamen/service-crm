@@ -3,7 +3,8 @@ import { addCustomer, registerWithCompany } from "./helpers";
 
 test("owner registers, creates a company and a customer on a phone", async ({ page }) => {
   await registerWithCompany(page, "Тест", "Тестовый сервис");
-  await page.getByRole("link", { name: "Новый клиент" }).first().click();
+  await page.getByRole("button", { name: "Создать" }).click();
+  await page.getByRole("menuitem", { name: "Новый клиент" }).click();
 
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
   await expect(page.getByText("Укажите имя, компанию или телефон")).toBeVisible();

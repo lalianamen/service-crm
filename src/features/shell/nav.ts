@@ -17,9 +17,9 @@ export const navItems: Item[] = [
   { key: "schedule", href: "/schedule", icon: CalendarDays, technician: true, stage: 6 },
   { key: "customers", href: "/customers", icon: Users },
   { key: "estimates", href: "/estimates", icon: FileText, stage: 4 },
-  { key: "jobs", href: "/jobs", icon: ClipboardList, technician: true, stage: 2 },
+  { key: "jobs", href: "/jobs", icon: ClipboardList, technician: true },
   { key: "invoices", href: "/invoices", icon: Receipt, stage: 3 },
-  { key: "priceBook", href: "/price-book", icon: Tags, stage: 2 },
+  { key: "priceBook", href: "/price-book", icon: Tags },
   { key: "reports", href: "/reports", icon: BarChart3, stage: 6 },
   { key: "settings", href: "/settings", icon: Settings, technician: true },
 ];
@@ -28,7 +28,7 @@ export function navFor(role: Role) {
   return role === "technician" ? navItems.filter((i) => i.technician) : navItems;
 }
 
-/** A section that a later stage builds. "New customer" there would look like the way to make an estimate or a job. */
+/** A section that a later stage builds. A button to create something else there would look like the way to make an estimate. */
 export function isSoon(pathname: string) {
   return navItems.some((i) => i.stage && isActive(i.href, pathname));
 }

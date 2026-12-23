@@ -26,10 +26,10 @@ test("a section that is not ready offers no other action and does not scroll", a
   await registerWithCompany(page, "Тест", "Неготовое");
   // the strip for the badge of the hosting, as on the real site
   await page.evaluate(() => document.documentElement.setAttribute("data-host-badge", "1"));
-  await expect(page.getByRole("link", { name: "Новый клиент" })).not.toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Создать" })).toHaveCount(1);
   await page.getByRole("link", { name: "Сметы" }).click();
   await expect(page.getByText("Он появится на этапе 4.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Новый клиент" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Создать" })).toHaveCount(0);
   const extra = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
   expect(await extra()).toBe(0);
 

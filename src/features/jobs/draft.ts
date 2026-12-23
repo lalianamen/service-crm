@@ -1,0 +1,35 @@
+import type { JobInput } from "@/schemas/job";
+
+/**
+ * An unsaved new job stays on this device, so a closed tab loses nothing. It is removed after saving
+ * and whenever someone opens the sign-in page: the next person on this device must not see it.
+ */
+const PREFIX = "crm-draft:";
+export type Draft = { requestId: string; data: JobInput; customerName: string };
+
+export const draftKey = (companyId: string, userId: string, done: boolean) => `${PREFIX}${companyId}:${userId}:${done ? "done" : "job"}`;
+
+export function readDraft(key: string): Draft | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
+    // an older version of the form is not restored
+    return draft?.data?.place && Array.isArray(draft.data.items) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+export function writeDraft(key: string, draft: Draft | null) {
+  try {
+    if (draft) localStorage.setItem(key, JSON.stringify(draft));
+    else localStorage.removeItem(key);
+  } catch {
+    // a full or closed storage: the form works, only without a draft
+  }
+}
+export function clearDrafts() {
+  try {
+    for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+  } catch {
+    // nothing is stored then
+  }
+}

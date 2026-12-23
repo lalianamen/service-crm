@@ -176,3 +176,19 @@ test("a technician sees the given job without its cost", async ({ page, browser 
   await expect(tech.getByText("Install fan")).toHaveCount(0);
   await tech.context().close();
 });
+
+test("a save faster than the connection still keeps the address of the customer", async ({ page }) => {
+  await registerWithCompany(page, "Тест", "Медленный интернет");
+  await addCustomer(page, { name: "Анна", street: "10 Test St" });
+  await page.getByRole("link", { name: "Новая работа" }).waitFor();
+  // the first question of the form, the places of the customer, is answered late
+  let asked = 0;
+  await page.route("**/jobs/new*", async (route) => {
+    if (route.request().method() === "POST" && !asked++) await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.getByRole("link", { name: "Новая работа" }).click();
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /Работа №1/ })).toBeVisible();
+  await expect(page.getByText("10 Test St").first()).toBeVisible();
+});

@@ -154,10 +154,11 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   }, [scheduled, minutes, chosenPeople, job?.id, estimate]);
 
   // Places of the chosen customer. A homeowner's only address is filled in; an office never is.
+  const arriving = useRef<Promise<void>>(undefined);
   useEffect(() => {
     if (!customerId) return;
     let stale = false;
-    void customerPlaces(customerId)
+    arriving.current = customerPlaces(customerId)
       .then((found) => {
         if (stale) return;
         setPlaces(found.places);
@@ -193,6 +194,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       setError(undefined);
       setDuplicates([]);
       try {
+        // on a slow connection the address may still be on its way
+        await arriving.current;
         const data = getValues();
         const result = estimate
           ? await saveEstimate({ ...estimate, requestId, ignoreDuplicates, data })

@@ -81,7 +81,15 @@ export async function getCustomer(id: string) {
           .where("id", "=", customer.bills_to_customer_id)
           .executeTakeFirst()
       : undefined;
-    return { ...customer, customer_contacts, addresses, billsTo: billsTo ?? null };
+    const assets = await q
+      .selectFrom("customer_assets")
+      .select(["id", "name", "model", "serial", "year", "plate", "note"])
+      .where("company_id", "=", company.id)
+      .where("customer_id", "=", id)
+      .where("deleted_at", "is", null)
+      .orderBy("created_at")
+      .execute();
+    return { ...customer, customer_contacts, addresses, assets, billsTo: billsTo ?? null };
   });
   if (!found) notFound();
   return found;

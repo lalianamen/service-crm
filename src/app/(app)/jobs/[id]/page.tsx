@@ -1,21 +1,27 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { MapPin, MessageSquare, Pencil, Phone } from "lucide-react";
+import { Copy, MapPin, MessageSquare, Pencil, Phone, RotateCcw } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PageHeader, Panel } from "@/components/panel";
 import { SubmitButton } from "@/components/submit-button";
+import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { formatCents, lineTotal } from "@/domain/money";
 import { HistoryList } from "@/features/customers/history-list";
+import { JobFiles } from "@/features/jobs/job-files";
 import { JobSteps } from "@/features/jobs/job-steps";
+import { NameForm } from "@/features/jobs/name-form";
 import { StatusBadge } from "@/features/jobs/status-badge";
+import { env } from "@/lib/env";
 import { formatPhone, phoneHref } from "@/lib/phone";
 import { toLocalInput } from "@/lib/time";
 import { itemKinds } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "@/server/context";
 import { getHistory } from "@/server/customers";
 import { cancelJob, setJobDeleted } from "@/server/job-actions";
-import { getJob } from "@/server/jobs";
+import { getJobFiles } from "@/server/files";
+import { getJob, listJobs } from "@/server/jobs";
+import { saveTemplate } from "@/server/template-actions";
 
 const HISTORY_LIMIT = 100;
 
@@ -23,9 +29,11 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
   const { id } = await params;
   const { company } = await requireCompany();
   const manager = MANAGERS.includes(company.role);
-  const [job, history, t, format] = await Promise.all([
+  const [job, history, files, returns, t, format] = await Promise.all([
     getJob(id),
     manager ? getHistory({ type: "job", id }, HISTORY_LIMIT) : null,
+    getJobFiles(id),
+    manager ? listJobs({ callbackOf: id }) : null,
     getTranslations(),
     getFormatter(),
   ]);
@@ -51,8 +59,21 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
         <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
           {t("jobs.number", { number: job.number })}
           <StatusBadge status={job.status} mode={job.work_mode} />
+          {job.callbackOf && <Badge variant="outline">{t("jobs.callback")}</Badge>}
+          {job.job_type && <span>{job.job_type}</span>}
+          {job.tags.map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
           {job.assignees.length > 0 && <span className="break-words">{job.assignees.map((a) => a.name).join(", ")}</span>}
         </p>
+        {(job.callbackOf || Boolean(returns?.rows.length)) && (
+          <p className="flex flex-wrap gap-x-4 gap-y-2">
+            {job.callbackOf && (
+              <Link href={`/jobs/${job.callbackOf.id}`} className="text-primary underline underline-offset-4">{t("jobs.callbackOf", { number: job.callbackOf.number })}</Link>
+            )}
+            {returns?.rows.map((r) => (
+              <Link key={r.id} href={`/jobs/${r.id}`} className="text-primary underline underline-offset-4">{t("jobs.returned", { number: r.number })}</Link>
+            ))}
+          </p>
+        )}
         {job.deleted_at && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-warning p-4 text-warning-foreground">
             <p>
@@ -194,6 +215,13 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             ) : (
               <Panel title={t("jobs.workMode")}>{t("workModes.shop")}</Panel>
             )}
+            {job.asset && (
+              <Panel title={t("assets.one")}>
+                <p className="font-medium break-words">{[job.asset.name, job.asset.model, job.asset.year].filter(Boolean).join(", ")}</p>
+                {job.asset.serial && <p className="text-sm break-words text-muted-foreground">{t("assets.serial")}: {job.asset.serial}</p>}
+                {job.asset.plate && <p className="text-sm text-muted-foreground">{t("assets.plate")}: {job.asset.plate}</p>}
+              </Panel>
+            )}
             {job.note && (
               <Panel title={t("jobs.note")}>
                 <p className="break-words whitespace-pre-line">{job.note}</p>
@@ -201,6 +229,27 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
             )}
           </div>
         </div>
+        {env.files && (files.length > 0 || !job.deleted_at) && (
+          <Panel title={t("files.title")}>
+            <JobFiles jobId={job.id} files={files} canAdd={!job.deleted_at} />
+          </Panel>
+        )}
+        {manager && !job.deleted_at && (
+          <Panel title={t("jobs.next")}>
+            <div className="grid gap-4">
+              <div className="flex flex-wrap gap-3">
+                <Link href={`/jobs/new?copy=${job.id}`} className={buttonClass({ variant: "outline" })}><Copy aria-hidden />{t("jobs.copy")}</Link>
+                <Link href={`/jobs/new?callback=${job.id}`} className={buttonClass({ variant: "outline" })}><RotateCcw aria-hidden />{t("jobs.callback")}</Link>
+              </div>
+              {job.items.length > 0 && (
+                <div className="grid gap-2">
+                  <p className="text-sm text-muted-foreground">{t("templates.saveHint")}</p>
+                  <NameForm label={t("templates.name")} submit={t("templates.save")} initial={job.title} max={200} fields={{ job: job.id }} action={saveTemplate} />
+                </div>
+              )}
+            </div>
+          </Panel>
+        )}
         {history && (
           <Panel title={t("customers.history")}>
             <HistoryList events={history} timezone={company.timezone} limit={HISTORY_LIMIT} />

@@ -1,0 +1,58 @@
+import "server-only";
+import { centsToInput } from "@/domain/money";
+import { toLocalInput } from "@/lib/time";
+import type { ItemInput, JobInput } from "@/schemas/job";
+import type { Job } from "./jobs";
+
+type Item = Omit<Job["items"][number], "id" | "parent_id" | "children"> & {
+  id?: string;
+  children: { id?: string; name: string; quantity: number; price_cents: number; taxable: boolean }[];
+};
+
+const price = (cents: number | null) => (cents ? centsToInput(cents) : "");
+
+/** Lines the way the form holds them. `listed` are the prices of the price list; an item removed from it can be offered again. */
+export const itemsToInput = (items: Item[], listed: Record<string, number | null>, keepIds: boolean): ItemInput[] =>
+  items.map((item) => ({
+    id: (keepIds && item.id) || null,
+    kind: item.kind,
+    name: item.name,
+    description: item.description,
+    quantity: String(item.quantity),
+    unit: item.unit,
+    price: price(item.price_cents),
+    cost: centsToInput(item.cost_cents),
+    taxable: item.taxable,
+    price_item_id: item.price_item_id && item.price_item_id in listed ? item.price_item_id : null,
+    save_to_price: false,
+    children: item.children.map((c) => ({ id: (keepIds && c.id) || null, name: c.name, quantity: String(c.quantity), price: price(c.price_cents), taxable: c.taxable })),
+  }));
+
+/** Fills the form from a job: to edit it, to make the same one again, or to come back under warranty. */
+export function jobToInput(job: Job, listed: Record<string, number | null>, timezone: string, use: "edit" | "copy" | "callback"): JobInput {
+  const edit = use === "edit";
+  const callback = use === "callback";
+  const time = (iso: string | null) => (edit && iso ? toLocalInput(iso, timezone) : "");
+  return {
+    customer_id: job.customer_id,
+    new_customer: null,
+    title: job.title,
+    work_mode: job.work_mode,
+    place: { street: job.street, unit: job.unit, city: job.city, state: job.state || "CA", zip: job.zip, note: job.address_note },
+    scheduled: time(job.scheduled_start),
+    completed: job.status === "completed" ? time(job.completed_at) : "",
+    note: edit ? job.note : "",
+    source: job.source,
+    job_type: job.job_type,
+    tags: job.tags.join(", "),
+    asset_id: job.asset?.id ?? null,
+    new_asset: null,
+    callback_of: callback ? job.id : edit ? job.callback_of : null,
+    discount_type: callback ? "amount" : job.discount_type,
+    discount: !callback && job.discount_value ? centsToInput(job.discount_value) : "",
+    tax_rate: String(job.tax_rate),
+    assignees: job.assignees.map((a) => a.user_id),
+    // work under warranty is free, so nothing is charged again by accident
+    items: callback ? [] : itemsToInput(job.items, listed, edit),
+  };
+}

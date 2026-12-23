@@ -14,6 +14,10 @@ const env = (p: number) => ({
   MAIL_FROM: "Service CRM <no-reply@example.com>",
   GOOGLE_CLIENT_ID: "test-client",
   GOOGLE_CLIENT_SECRET: "test-client-secret",
+  FILES_URL: "http://127.0.0.1:54332/crm-files",
+  FILES_KEY_ID: "local",
+  FILES_SECRET: "local",
+  FILES_REGION: "us-east-2",
   GEOAPIFY_API_KEY: "test-key",
   NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import=${pathToFileURL("tests/e2e/fake-services.mjs")}`,
 });
@@ -31,6 +35,7 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testMatch: /desktop/ },
   ],
   webServer: [
+    { command: "npm run files", url: "http://127.0.0.1:54332/", reuseExistingServer: !process.env.CI },
     {
       command: `npm run build && npm run start -- --port ${port} --hostname 127.0.0.1`,
       url: `http://127.0.0.1:${port}/login`,

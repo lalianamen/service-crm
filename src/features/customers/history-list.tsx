@@ -17,7 +17,7 @@ function group(events: HistoryEvent[], together: boolean) {
 }
 
 function mainEvent(all: HistoryEvent[]) {
-  const whole = all.filter((e) => !/^(item|assignee|contact|address)_/.test(e.event_type));
+  const whole = all.filter((e) => !/^(item|assignee|file|contact|address|asset)_/.test(e.event_type));
   return whole.find((e) => e.entity_type === "job") ?? whole[0] ?? all.find((e) => e.entity_type === "job") ?? all[0];
 }
 
@@ -35,7 +35,8 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
   if (!events.length) return <p className="text-muted-foreground">{t("history.empty")}</p>;
 
   const value = (v: unknown, field: string): string => {
-    if (v === null || v === undefined || v === "") return t("common.empty");
+    if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return t("common.empty");
+    if (Array.isArray(v)) return v.join(", ");
     if (typeof v === "boolean") return v ? t("common.yes") : t("common.no");
     if (field.endsWith("_cents")) return formatCents(Number(v));
     if (field.endsWith("_at") || field === "scheduled_start")
@@ -65,10 +66,12 @@ export async function HistoryList({ events, timezone, limit, showSubject }: {
                 const data = event.data as { label?: string; changes?: Record<string, Change> };
                 const title = `${event.entity_type}_${event.event_type}`;
                 const created = event.event_type.endsWith("created");
-                const part = /^(item|assignee)_/.test(event.event_type);
+                const part = /^(item|assignee|file|asset)_|^merged$/.test(event.event_type);
                 const changes = part && created && event.event_type.startsWith("assignee") ? [] : Object.entries(data.changes ?? {}).filter(
                   // the payer is stored as an id, which says nothing to a reader; the name of a part is in its title
-                  ([field]) => field in en.fields && field !== "bills_to_customer_id" && !(part && created && field === "name"),
+                  ([field, change]) => field in en.fields && field !== "bills_to_customer_id" && !(part && created && field === "name")
+                    // a new record without tags has nothing to tell about them
+                    && !(created && Array.isArray(change.to) && !change.to.length),
                 );
                 const label = showSubject && event.entity_type === "job" ? (
                   <Link href={`/jobs/${event.entity_id}`} className="underline underline-offset-4">{data.label}</Link>

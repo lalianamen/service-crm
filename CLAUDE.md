@@ -21,6 +21,7 @@ Stages: 1 foundation · 2 price list and jobs · 3 invoices and payments · 4 es
 | Command | What it does |
 |---|---|
 | `npm run db:start` | local database and mail catcher (needs Docker), applies new migrations |
+| `npm run files` | storage for photos during development, in memory |
 | `npm run dev` | the app on http://127.0.0.1:3000 |
 | `npm run db:reset` | rebuild the local database from migrations (erases local data) |
 | `npm run db:types` | regenerate `src/lib/database.types.ts` after a migration |

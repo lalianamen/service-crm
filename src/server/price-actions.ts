@@ -2,12 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { sql } from "kysely";
 import { z } from "zod";
+import { DbError } from "@/lib/db";
 import { itemKinds, type ItemKind } from "@/schemas/job";
-import { priceItemSchema } from "@/schemas/price";
+import { changeSchema, importSchema, priceItemSchema, type ImportInput } from "@/schemas/price";
 import { MANAGERS, requireCompany } from "./context";
 import { suggestPriceItems } from "./price";
-import { errorCode, type FormState } from "./result";
+import { errorCode, type ErrorCode, type FormState } from "./result";
 
 export async function searchPrice(kind: ItemKind, text: string) {
   return suggestPriceItems(z.enum(itemKinds).parse(kind), z.string().max(300).parse(text));
@@ -77,5 +79,65 @@ export async function setPriceItemDeleted(form: FormData) {
   const id = z.uuid().parse(form.get("id"));
   const deleted_at = form.get("deleted") === "true" ? new Date().toISOString() : null;
   await db((q) => q.updateTable("price_items").set({ deleted_at }).where("company_id", "=", company.id).where("id", "=", id).execute());
+  revalidatePath("/price-book");
+}
+
+export async function importPrices(input: ImportInput): Promise<{ added: number; updated: number } | { error: ErrorCode }> {
+  const { db, company } = await requireCompany(MANAGERS);
+  const parsed = importSchema.safeParse(input);
+  if (!parsed.success) return { error: "invalid" };
+  const rows = JSON.stringify(parsed.data.rows.map((row, n) => ({ ...row, n })));
+  try {
+    const result = await db((q) => sql<{ added: number; updated: number }>`select * from import_prices(${company.id}, ${parsed.data.kind}, ${rows})`.execute(q));
+    revalidatePath("/price-book");
+    return result.rows[0];
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
+}
+
+export async function changePrices(_: FormState, form: FormData): Promise<FormState> {
+  const { db, company } = await requireCompany(MANAGERS);
+  const input = changeSchema.extend({ expected: z.coerce.number().int().min(0) }).safeParse(Object.fromEntries(form));
+  if (!input.success || input.data.percent === undefined) return { error: "invalid" };
+  const { kind, category, percent, round, expected } = input.data;
+  try {
+    await db((q) => sql`select * from change_prices(${company.id}, ${kind}, ${category ?? null}, ${percent}, ${Number(round)}, ${expected})`.execute(q));
+  } catch (error) {
+    return { error: errorCode(error) };
+  }
+  revalidatePath("/price-book");
+  redirect(`/price-book?kind=${kind}`);
+}
+
+export async function saveCategory(_: FormState, form: FormData): Promise<FormState> {
+  const { db, company } = await requireCompany(MANAGERS);
+  const input = z
+    .object({ id: z.union([z.literal("").transform(() => null), z.uuid()]), kind: z.enum(itemKinds), name: z.string().trim().min(1).max(100) })
+    .safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "invalid" };
+  const { id, kind, name } = input.data;
+  try {
+    await db<unknown>((q) =>
+      id
+        ? q.updateTable("price_categories").set({ name }).where("company_id", "=", company.id).where("id", "=", id).execute()
+        : q.insertInto("price_categories").values({ company_id: company.id, kind, name, position: 1000 }).execute(),
+    );
+  } catch (error) {
+    if (error instanceof DbError && error.code === "23505") return { error: "name_taken" };
+    return { error: errorCode(error) };
+  }
+  revalidatePath("/price-book");
+  return { ok: true };
+}
+
+/** Items of a removed category stay, without a category. */
+export async function deleteCategory(form: FormData) {
+  const { db, company } = await requireCompany(MANAGERS);
+  const id = z.uuid().parse(form.get("id"));
+  await db(async (q) => {
+    await q.updateTable("price_items").set({ category_id: null }).where("company_id", "=", company.id).where("category_id", "=", id).execute();
+    await q.updateTable("price_categories").set({ deleted_at: new Date().toISOString() }).where("company_id", "=", company.id).where("id", "=", id).execute();
+  });
   revalidatePath("/price-book");
 }

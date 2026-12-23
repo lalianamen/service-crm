@@ -36,3 +36,28 @@ export const priceListSchema = z.object({
   page: z.coerce.number().int().min(1).max(100000).catch(1),
 });
 export type PriceListQuery = z.output<typeof priceListSchema>;
+
+export const MAX_IMPORT = 5000;
+const optional = (max: number) => z.string().trim().max(max).nullable();
+const cents = z.number().int().min(0).max(1_000_000_000).nullable();
+export const importSchema = z.object({
+  kind: z.enum(itemKinds),
+  rows: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(300), description: optional(5000), code: optional(100), unit: optional(30), category: optional(100),
+        price_cents: cents, cost_cents: cents,
+      }),
+    )
+    .min(1)
+    .max(MAX_IMPORT),
+});
+export type ImportInput = z.input<typeof importSchema>;
+
+export const roundings = ["1", "100", "500", "1000"] as const;
+export const changeSchema = z.object({
+  kind: z.enum(itemKinds).catch("service"),
+  category: z.uuid().optional().catch(undefined),
+  percent: z.string().trim().regex(/^[+-]?\d{1,3}([.,]\d{1,2})?$/).transform((v) => Number(v.replace(",", "."))).refine((v) => v !== 0 && v >= -90 && v <= 500).optional().catch(undefined),
+  round: z.enum(roundings).catch("100"),
+});

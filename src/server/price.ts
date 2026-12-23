@@ -43,6 +43,26 @@ export async function listPriceItems(query: PriceListQuery) {
   });
 }
 
+/** The whole section, for a file. */
+export async function exportPriceItems(kind: ItemKind) {
+  const { db, company } = await requireCompany(MANAGERS);
+  return db((q) =>
+    itemsOf(q, company.id, kind, "")
+      .where("i.deleted_at", "is", null)
+      .select(["i.name", "i.description", "i.code", "i.unit", "i.price_cents", "c.cost_cents", "g.name as category"])
+      .orderBy(sql`lower(i.name)`)
+      .execute(),
+  );
+}
+
+export async function previewChange({ kind, category, percent, round }: { kind: ItemKind; category?: string; percent: number; round: string }) {
+  const { db, company } = await requireCompany(MANAGERS);
+  const { rows } = await db((q) =>
+    sql<{ id: string; name: string; old_cents: number; new_cents: number }>`select * from change_prices(${company.id}, ${kind}, ${category ?? null}, ${percent}, ${Number(round)})`.execute(q),
+  );
+  return rows;
+}
+
 function categoriesOf(q: Db, companyId: string, kind: ItemKind) {
   return q
     .selectFrom("price_categories")

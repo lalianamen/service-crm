@@ -28,6 +28,11 @@ export const env = {
   get geoapifyKey() {
     return process.env.GEOAPIFY_API_KEY || null;
   },
+  /** Without a storage the site works, but photos and files are off. */
+  get files() {
+    const { FILES_URL: url, FILES_KEY_ID: accessKeyId, FILES_SECRET: secretAccessKey, FILES_REGION: region } = process.env;
+    return url && accessKeyId && secretAccessKey && region ? { url: url.replace(/\/$/, ""), accessKeyId, secretAccessKey, region } : null;
+  },
   /** Without a mail server the site works, but cannot send password links. */
   get smtpUrl() {
     return process.env.SMTP_URL || null;

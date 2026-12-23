@@ -18,9 +18,11 @@ import { centsToInput, formatCents } from "@/domain/money";
 import { StreetField } from "@/features/customers/street-field";
 import { itemKinds, jobSchema, type ItemInput, type ItemKind, type JobData, type JobInput } from "@/schemas/job";
 import type { Duplicate } from "@/server/customer-actions";
-import { customerPlaces, saveJob, type Place } from "@/server/job-actions";
+import { customerPlaces, saveJob, type AssetOption, type Place } from "@/server/job-actions";
 import type { PriceSuggestion } from "@/server/price";
+import type { JobWords } from "@/server/jobs";
 import type { ErrorCode } from "@/server/result";
+import type { Template } from "@/server/templates";
 import type en from "../../../messages/en.json";
 import { ChosenCustomer, CustomerSearch } from "./customer-picker";
 import { readDraft, writeDraft } from "./draft";
@@ -39,6 +41,10 @@ export type JobFormProps = {
   listed: Record<string, number | null>;
   people: { id: string; name: string }[];
   addressSearch: boolean;
+  templates: Template[];
+  words: JobWords;
+  /** Number of the job this visit returns to under warranty. */
+  callbackNumber?: number;
   /** Where an unsaved new job is kept on this device; null when there is nothing to keep. */
   draftKey: string | null;
 };
@@ -48,13 +54,14 @@ const newItem = (kind: ItemKind, item: Partial<ItemInput> & { name: string }): I
   price_item_id: null, save_to_price: false, children: [], ...item,
 });
 
-export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, draftKey }: JobFormProps) {
+export function JobForm({ job, done, requestId: firstRequestId, initial, customerName, listed, people, addressSearch, templates, words, callbackNumber, draftKey }: JobFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [requestId, setRequestId] = useState(firstRequestId);
   const [name, setName] = useState(customerName);
   const [prices, setPrices] = useState(listed);
   const [places, setPlaces] = useState<Place[]>([]);
+  const [assets, setAssets] = useState<AssetOption[]>([]);
   const [duplicates, setDuplicates] = useState<Duplicate[]>([]);
   const [error, setError] = useState<ErrorCode>();
   const [leaving, setLeaving] = useState(false);
@@ -66,6 +73,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
   const newCustomer = useWatch({ control, name: "new_customer" });
   const place = useWatch({ control, name: "place" });
   const mode = useWatch({ control, name: "work_mode" });
+  const [assetId, newAsset] = useWatch({ control, name: ["asset_id", "new_asset"] });
+  const hasCustomer = Boolean(customerId || newCustomer);
   const [watchedItems, discount, discountType, taxRate] = useWatch({ control, name: ["items", "discount", "discount_type", "tax_rate"] });
   const totals = readTotals({ items: watchedItems, discount, discount_type: discountType, tax_rate: taxRate });
   const showTax = taxRate.trim() !== "" && taxRate.trim() !== "0";
@@ -118,6 +127,7 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
       .then((found) => {
         if (stale) return;
         setPlaces(found.places);
+        setAssets(found.assets);
         const sites = found.places.filter((p) => !p.is_office);
         if (found.type === "homeowner" && sites.length === 1 && !job && !getValues("place.street")) fillPlace(sites[0]);
       })
@@ -133,6 +143,9 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
 
   const choose = (customer: { id: string; name: string } | null) => {
     setPlaces([]);
+    setAssets([]);
+    setValue("asset_id", null);
+    setValue("new_asset", null);
     setDuplicates([]);
     // the address belonged to the previous customer
     if (customerId && customerId !== customer?.id) setValue("place", { street: "", unit: "", city: "", state: "CA", zip: "", note: "" });
@@ -206,6 +219,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
         </div>
       )}
 
+      {callbackNumber && <p className="rounded-xl bg-secondary p-4 text-secondary-foreground">{t("jobs.callbackNote", { number: callbackNumber })}</p>}
+
       <Panel title={t("jobs.customer")}>
         {customerId ? (
           <ChosenCustomer id={customerId} name={name} onChange={() => choose(null)} />
@@ -248,6 +263,38 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           </div>
         )}
       </Panel>
+
+      {hasCustomer && (
+        <Panel title={t("assets.one")}>
+          <div className="grid gap-4">
+            <Field id="asset" label={t("assets.choose")} hint={t("assets.hint")}>
+              <NativeSelect
+                id="asset"
+                className="w-full"
+                value={newAsset ? "new" : (assetId ?? "")}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setValue("new_asset", value === "new" ? { name: "", model: "", serial: "", year: "", plate: "" } : null, { shouldDirty: true });
+                  setValue("asset_id", value && value !== "new" ? value : null, { shouldDirty: true });
+                }}
+              >
+                <Option value="">{t("assets.none")}</Option>
+                {assets.map((a) => <Option key={a.id} value={a.id}>{[a.name, a.model].filter(Boolean).join(", ")}</Option>)}
+                <Option value="new">{t("assets.new")}</Option>
+              </NativeSelect>
+            </Field>
+            {newAsset && (
+              <div className="grid grid-cols-2 gap-3">
+                {input("new_asset.name", t("assets.name"), { className: "col-span-2", placeholder: t("assets.nameHint") })}
+                {input("new_asset.model", t("assets.model"))}
+                {input("new_asset.year", t("assets.year"), { inputMode: "numeric" })}
+                {input("new_asset.serial", t("assets.serial"))}
+                {input("new_asset.plate", t("assets.plate"))}
+              </div>
+            )}
+          </div>
+        </Panel>
+      )}
 
       {mode === "field" && (
         <Panel title={t("jobs.place")}>
@@ -296,6 +343,23 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           </div>
           {addressSearch && <AddressCredit />}
         </Panel>
+      )}
+
+      {templates.length > 0 && (
+        <Field id="template" label={t("templates.use")}>
+          <NativeSelect
+            id="template"
+            className="w-full"
+            value=""
+            onChange={(e) => {
+              const chosen = templates.find((x) => x.id === e.target.value);
+              if (chosen) items.append(structuredClone(chosen.items), { shouldFocus: false });
+            }}
+          >
+            <Option value="">{t("templates.choose")}</Option>
+            {templates.map((x) => <Option key={x.id} value={x.id}>{x.name}</Option>)}
+          </NativeSelect>
+        </Field>
       )}
 
       {itemKinds.map((kind) => (
@@ -351,6 +415,11 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           <Field id="note" label={t("jobs.note")} hint={t("jobs.noteHint")} className="col-span-2">
             <Textarea id="note" {...register("note")} />
           </Field>
+          {input("job_type", t("jobs.type"), { list: "job-types", placeholder: t("jobs.typeHint") })}
+          {input("source", t("customers.source"), { list: "job-sources" })}
+          {input("tags", t("jobs.tags"), { className: "col-span-2", hint: [t("jobs.tagsHint"), words.tags.slice(0, 8).join(", ")].filter(Boolean).join(" ") })}
+          <datalist id="job-types">{words.types.map((x) => <option key={x} value={x} />)}</datalist>
+          <datalist id="job-sources">{words.sources.map((x) => <option key={x} value={x} />)}</datalist>
           {input("discount", t("jobs.discount"), { inputMode: "decimal" })}
           <Field id="discount_type" label={t("jobs.discountType")}>
             <NativeSelect id="discount_type" className="w-full" {...register("discount_type")}>

@@ -5,7 +5,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { calculate, lineTotal } from "@/domain/money";
 import { fromLocalInput } from "@/lib/time";
-import { jobSchema, statusSchema, type JobInput } from "@/schemas/job";
+import { jobListSchema, jobQueryString, jobSchema, statusSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 import type { Duplicate } from "./customer-actions";
 import type { CustomerRow } from "./customers";
@@ -88,7 +88,21 @@ export async function saveJob(input: {
         items,
       });
       const { rows } = await sql<{ id: string }>`select save_job(${company.id}, ${id}, ${requestId}, ${data}) as id`.execute(q);
-      return { status: "saved", id: rows[0].id };
+      const saved = rows[0].id;
+      let assetId = job.asset_id;
+      if (job.new_asset)
+        assetId = (
+          await q.insertInto("customer_assets").values({ ...job.new_asset, company_id: company.id, customer_id: customerId! }).returning("id").executeTakeFirstOrThrow()
+        ).id;
+      else if (assetId) {
+        // of this customer only: the form may still hold one of the customer chosen before
+        const own = await q.selectFrom("customer_assets").select("id").where("company_id", "=", company.id).where("customer_id", "=", customerId!).where("id", "=", assetId).executeTakeFirst();
+        assetId = own?.id ?? null;
+      }
+      const more = { source: job.source, job_type: job.job_type, tags: job.tags, asset_id: assetId, callback_of: job.callback_of };
+      const now = await q.selectFrom("jobs").select(["source", "job_type", "tags", "asset_id", "callback_of"]).where("id", "=", saved).executeTakeFirstOrThrow();
+      if (JSON.stringify(more) !== JSON.stringify(now)) await q.updateTable("jobs").set(more).where("company_id", "=", company.id).where("id", "=", saved).execute();
+      return { status: "saved", id: saved };
     });
     if (result.status === "saved") revalidatePath("/", "layout");
     return result;
@@ -130,10 +144,11 @@ export async function searchCustomers(query: string): Promise<CustomerOption[]> 
   return rows.map(({ id, display_name, phone, address, do_not_service }) => ({ id, name: display_name, phone, address, do_not_service }));
 }
 
+export type AssetOption = { id: string; name: string; model: string };
 export type Place = { street: string; unit: string; city: string; state: string; zip: string; note: string; is_office: boolean };
 
 /** Places to choose from for a job: addresses of the customer, then places of their earlier jobs. */
-export async function customerPlaces(customerId: string): Promise<{ type: "homeowner" | "business"; places: Place[] }> {
+export async function customerPlaces(customerId: string): Promise<{ type: "homeowner" | "business"; places: Place[]; assets: AssetOption[] }> {
   const { db, company } = await requireCompany(MANAGERS);
   const id = z.uuid().parse(customerId);
   return db(async (q) => {
@@ -163,8 +178,34 @@ export async function customerPlaces(customerId: string): Promise<{ type: "homeo
       const key = `${place.street}|${place.unit}|${place.zip}`.toLowerCase();
       if (!places.has(key)) places.set(key, place);
     }
-    return { type: customer.type, places: [...places.values()].slice(0, 12) };
+    const assets = await q
+      .selectFrom("customer_assets")
+      .select(["id", "name", "model"])
+      .where("company_id", "=", company.id)
+      .where("customer_id", "=", id)
+      .where("deleted_at", "is", null)
+      .orderBy("created_at")
+      .execute();
+    return { type: customer.type, places: [...places.values()].slice(0, 12), assets };
   });
+}
+
+const viewSchema = z.object({ name: z.string().trim().min(1).max(60), query: z.string().max(1000) });
+export async function saveView(_: FormState, form: FormData): Promise<FormState> {
+  const { db, company } = await requireCompany(MANAGERS);
+  const input = viewSchema.safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "invalid" };
+  // only filters this page knows
+  const query = jobQueryString(jobListSchema.parse(Object.fromEntries(new URLSearchParams(input.data.query))));
+  await db((q) => q.insertInto("saved_views").values({ name: input.data.name, query, company_id: company.id }).execute());
+  revalidatePath("/jobs");
+  return { ok: true };
+}
+export async function deleteView(form: FormData) {
+  const { db, company } = await requireCompany(MANAGERS);
+  const id = z.uuid().parse(form.get("id"));
+  await db((q) => q.deleteFrom("saved_views").where("company_id", "=", company.id).where("id", "=", id).execute());
+  revalidatePath("/jobs");
 }
 
 export async function cancelJob(form: FormData) {

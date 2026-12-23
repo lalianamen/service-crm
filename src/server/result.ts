@@ -12,10 +12,17 @@ const KNOWN = [
   "job_changed",
   "bad_date",
   "bad_step",
+  "bad_percent",
+  "prices_changed",
 ] as const;
 export type ErrorCode =
   | (typeof KNOWN)[number]
   | "invalid"
+  | "name_taken"
+  | "bad_file"
+  | "bad_table"
+  | "too_many_files"
+  | "upload_failed"
   | "unknown"
   | "wrong_credentials"
   | "weak_password"

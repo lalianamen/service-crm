@@ -101,6 +101,24 @@ export interface Companies {
   zip: string | null;
 }
 
+export interface CustomerAssets {
+  company_id: string;
+  created_at: Generated<string>;
+  customer_id: string;
+  deleted_at: string | null;
+  id: Generated<string>;
+  model: Generated<string>;
+  name: string;
+  note: Generated<string>;
+  plate: Generated<string>;
+  /**
+   * Serial number, or the VIN of a car
+   */
+  serial: Generated<string>;
+  updated_at: Generated<string>;
+  year: number | null;
+}
+
 export interface CustomerContacts {
   company_id: string;
   created_at: Generated<string>;
@@ -128,6 +146,7 @@ export interface Customers {
   first_name: Generated<string>;
   id: Generated<string>;
   last_name: Generated<string>;
+  merged_into: string | null;
   payment_terms_days: number | null;
   request_id: string | null;
   search_text: Generated<string>;
@@ -170,8 +189,29 @@ export interface JobAssignees {
   user_id: string;
 }
 
+export interface JobFiles {
+  company_id: string;
+  content_type: string;
+  created_at: Generated<string>;
+  created_by: Generated<string>;
+  deleted_at: string | null;
+  has_preview: Generated<boolean>;
+  id: string;
+  job_id: string;
+  name: string;
+  ready: Generated<boolean>;
+  size_bytes: number;
+  stage: string;
+  updated_at: Generated<string>;
+}
+
 export interface Jobs {
   address_note: Generated<string>;
+  asset_id: string | null;
+  /**
+   * The job this visit returns to under warranty
+   */
+  callback_of: string | null;
   city: Generated<string>;
   company_id: string;
   completed_at: string | null;
@@ -186,6 +226,7 @@ export interface Jobs {
    */
   discount_value: Generated<number>;
   id: Generated<string>;
+  job_type: Generated<string>;
   note: Generated<string>;
   number: number;
   on_my_way_at: string | null;
@@ -193,11 +234,13 @@ export interface Jobs {
   scheduled_end: string | null;
   scheduled_start: string | null;
   search_text: Generated<string>;
+  source: Generated<string>;
   started_at: string | null;
   state: Generated<string>;
   status: Generated<JobStatus>;
   street: Generated<string>;
   subtotal_cents: Generated<number>;
+  tags: Generated<string[]>;
   tax_cents: Generated<number>;
   tax_rate: Generated<number>;
   title: Generated<string>;
@@ -206,6 +249,16 @@ export interface Jobs {
   updated_at: Generated<string>;
   work_mode: Generated<WorkMode>;
   zip: Generated<string>;
+}
+
+export interface JobTemplates {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  items: Json;
+  name: string;
+  updated_at: Generated<string>;
 }
 
 export interface LineItemCosts {
@@ -289,15 +342,27 @@ export interface PriceItems {
   updated_at: Generated<string>;
 }
 
+export interface SavedViews {
+  company_id: string;
+  created_at: Generated<string>;
+  id: Generated<string>;
+  name: string;
+  query: string;
+  user_id: Generated<string>;
+}
+
 export interface DB {
   activity_events: ActivityEvents;
   addresses: Addresses;
   companies: Companies;
+  customer_assets: CustomerAssets;
   customer_contacts: CustomerContacts;
   customers: Customers;
   document_counters: DocumentCounters;
   invitations: Invitations;
   job_assignees: JobAssignees;
+  job_files: JobFiles;
+  job_templates: JobTemplates;
   jobs: Jobs;
   line_item_costs: LineItemCosts;
   line_items: LineItems;
@@ -305,4 +370,5 @@ export interface DB {
   price_categories: PriceCategories;
   price_item_costs: PriceItemCosts;
   price_items: PriceItems;
+  saved_views: SavedViews;
 }

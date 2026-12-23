@@ -24,6 +24,7 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/price-
   const { rows, total, categories } = await listPriceItems(query);
   const t = await getTranslations();
   const filtered = query.q || query.category || query.filter !== "all" || query.page > 1;
+  const tool = "inline-flex min-h-11 items-center text-primary underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   const add = (
     <Link href={`/price-book/new?kind=${query.kind}`} className={buttonClass()}>
       <Plus aria-hidden />
@@ -33,6 +34,12 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/price-
   return (
     <>
       <PageHeader title={t("nav.priceBook")} action={add} />
+      <nav aria-label={t("price.tools")} className="mb-4 flex flex-wrap gap-x-5 gap-y-1">
+        {([["import", `/price-book/import?kind=${query.kind}`], ["change", `/price-book/change?kind=${query.kind}`], ["categories", `/price-book/categories?kind=${query.kind}`], ["templates", "/price-book/templates"]] as const).map(([key, href]) => (
+          <Link key={key} href={href} className={tool}>{t(`price.${key}`)}</Link>
+        ))}
+        <a href={`/price-book/export?kind=${query.kind}`} download className={tool}>{t("price.export")}</a>
+      </nav>
       <LinkTabs
         label={t("price.kind")}
         tabs={itemKinds.map((kind) => ({ href: `/price-book?kind=${kind}`, name: t(`kinds.${kind}`), active: kind === query.kind }))}

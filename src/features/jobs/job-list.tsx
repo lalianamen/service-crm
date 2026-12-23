@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { Badge } from "@/components/ui/badge";
 import { formatCents } from "@/domain/money";
 import type { JobRow } from "@/server/jobs";
 import { StatusBadge } from "./status-badge";
 
 type Row = Pick<JobRow, "id" | "number" | "title" | "status" | "customer" | "address" | "scheduled_start" | "completed_at"> &
-  Partial<Pick<JobRow, "total_cents" | "assignees" | "created_at">>;
+  Partial<Pick<JobRow, "total_cents" | "assignees" | "created_at" | "callback" | "tags">>;
 
 export async function JobList({ jobs, timezone, showCustomer = true }: { jobs: Row[]; timezone: string; showCustomer?: boolean }) {
   const t = await getTranslations("jobs");
@@ -26,14 +27,17 @@ export async function JobList({ jobs, timezone, showCustomer = true }: { jobs: R
             <span className="min-w-0">
               <span className="block font-semibold break-words">{showCustomer ? job.customer : job.title || t("number", { number: job.number })}</span>
               <span className="block text-sm break-words text-muted-foreground">
-                {showCustomer ? [`№${job.number}`, job.title].filter(Boolean).join(", ") : `№${job.number}`}
+                {showCustomer ? [`№${job.number}`, job.title, ...(job.tags ?? [])].filter(Boolean).join(", ") : `№${job.number}`}
               </span>
             </span>
             <span className="col-span-2 row-start-2 min-w-0 text-sm text-muted-foreground md:col-span-1 md:row-start-auto">
               {job.address && <span className="block break-words">{job.address}</span>}
               <span className="block">{[date(job), job.assignees].filter(Boolean).join(", ")}</span>
             </span>
-            <span className="justify-self-end md:justify-self-start"><StatusBadge status={job.status} /></span>
+            <span className="flex flex-wrap justify-end gap-1 md:justify-start">
+              <StatusBadge status={job.status} />
+              {job.callback && <Badge variant="outline">{t("callbackShort")}</Badge>}
+            </span>
             {job.total_cents !== undefined && (
               <span className="col-start-2 row-start-3 text-right font-semibold tabular-nums md:col-start-auto md:row-start-auto">{formatCents(job.total_cents)}</span>
             )}

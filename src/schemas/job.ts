@@ -27,6 +27,17 @@ const percent = z.string().transform((value, ctx) => {
 });
 const localTime = z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "bad_date")]);
 
+const yearSchema = z.string().trim().transform((value, ctx) => {
+  if (!value) return null;
+  if (/^(19|20)\d\d$/.test(value)) return Number(value);
+  ctx.addIssue({ code: "custom", message: "bad_year" });
+  return z.NEVER;
+});
+/** What is repaired: an air conditioner, a car. */
+export const assetFields = {
+  name: text(200).min(1, "name_required"), model: text(200), serial: text(100), year: yearSchema, plate: text(20),
+};
+
 const childSchema = z.object({
   id: z.uuid().nullable(),
   name: text(300),
@@ -61,6 +72,14 @@ export const jobSchema = z
     /** Filled for a job that is done already. */
     completed: localTime,
     note: text(10_000),
+    source: text(100),
+    job_type: text(100),
+    /** Typed with commas between them. */
+    tags: text(500),
+    asset_id: z.uuid().nullable(),
+    new_asset: z.object({ ...assetFields }).nullable(),
+    /** The job this visit returns to under warranty. */
+    callback_of: z.uuid().nullable(),
     discount_type: z.enum(["amount", "percent"]),
     discount: z.string(),
     tax_rate: percent,
@@ -83,11 +102,18 @@ export const jobSchema = z
     const value = readDiscount(job.discount_type, job.discount);
     if (value === undefined) ctx.addIssue({ code: "custom", path: ["discount"], message: job.discount_type === "percent" ? "bad_percent" : "bad_money" });
   })
-  .transform(({ discount, ...job }) => ({
+  .transform(({ discount, tags, ...job }) => ({
     ...job,
+    tags: readTags(tags),
     discount_value: readDiscount(job.discount_type, discount) ?? 0,
     items: job.items.map((item) => ({ ...item, children: item.children.filter((c) => c.name) })),
   }));
+
+export const readTags = (value: string) => {
+  const tags = new Map<string, string>();
+  for (const tag of value.split(",").map((x) => x.trim().slice(0, 50))) if (tag && !tags.has(tag.toLowerCase())) tags.set(tag.toLowerCase(), tag);
+  return [...tags.values()].slice(0, 20);
+};
 
 /** Cents, or hundredths of a percent. */
 export function readDiscount(type: "amount" | "percent", value: string) {
@@ -104,11 +130,31 @@ export type JobData = z.output<typeof jobSchema>;
 export type ItemInput = JobInput["items"][number];
 
 export const jobTabs = ["all", "unscheduled", "scheduled", "active", "completed", "canceled", "deleted"] as const;
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).catch("");
+/** Stays as it was typed; a sum that cannot be read does not filter. */
+const moneyFilter = z.string().max(20).refine((v) => parseCents(v) !== undefined).catch("");
 export const jobListSchema = z.object({
   q: z.string().trim().max(200).catch(""),
   tab: z.enum(jobTabs).catch("all"),
   page: z.coerce.number().int().min(1).max(100000).catch(1),
+  from: day,
+  to: day,
+  person: z.uuid().or(z.literal("")).catch(""),
+  min: moneyFilter,
+  max: moneyFilter,
+  source: z.string().max(100).catch(""),
+  type: z.string().max(100).catch(""),
+  tag: z.string().max(50).catch(""),
+  callback: z.enum(["", "1"]).catch(""),
+  sort: z.enum(["", "date", "sum", "customer"]).catch(""),
 });
+/** The part of the address a saved set keeps. */
+export const jobFilterKeys = ["q", "tab", "from", "to", "person", "min", "max", "source", "type", "tag", "callback", "sort"] as const;
+export function jobQueryString(query: Partial<JobListQuery>) {
+  const params = new URLSearchParams();
+  for (const key of jobFilterKeys) if (query[key] && query[key] !== "all") params.set(key, query[key]);
+  return params.toString();
+}
 export type JobListQuery = z.output<typeof jobListSchema>;
 
 export const jobSteps = ["on_my_way", "in_progress", "completed"] as const;

@@ -2,8 +2,9 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { sql } from "kysely";
 import { z } from "zod";
-import { calculate, lineTotal } from "@/domain/money";
+import { calculate, lineTotal, parseCents } from "@/domain/money";
 import type { JobStatus } from "@/lib/database.types";
+import { fromLocalInput } from "@/lib/time";
 import type { JobListQuery } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 
@@ -24,16 +25,54 @@ export type JobRow = {
   deleted_at: string | null;
   total_cents: number;
   assignees: string | null;
+  callback: boolean;
+  source: string;
+  job_type: string;
+  tags: string[];
   total: number;
+  /** Of everything found, not only of this page. */
+  sum_cents: number;
 };
 
-export async function listJobs(query: Partial<JobListQuery> & { customerId?: string }) {
+type Filter = Partial<JobListQuery> & { customerId?: string; callbackOf?: string };
+
+async function findJobs(query: Filter, limit: number, offset: number) {
   const { db, company } = await requireCompany(MANAGERS);
-  const { rows } = await db((q) =>
-    sql<JobRow>`select * from list_jobs(${company.id}, p_query => ${query.q ?? ""}, p_tab => ${query.tab ?? "all"},
-      p_customer => ${query.customerId ?? null}, p_limit => ${JOB_PAGE}, p_offset => ${((query.page ?? 1) - 1) * JOB_PAGE})`.execute(q),
-  );
-  return { rows, total: rows[0]?.total ?? 0 };
+  const midnight = (day: string) => fromLocalInput(`${day}T00:00`, company.timezone);
+  const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const filter = JSON.stringify({
+    q: query.q,
+    tab: query.tab,
+    customer: query.customerId,
+    callback_of: query.callbackOf,
+    from: query.from ? midnight(query.from) : undefined,
+    to: query.to ? midnight(nextDay(query.to)) : undefined,
+    person: query.person || undefined,
+    min: (query.min && parseCents(query.min)) ?? undefined,
+    max: (query.max && parseCents(query.max)) ?? undefined,
+    source: query.source || undefined,
+    type: query.type || undefined,
+    tag: query.tag || undefined,
+    callback: query.callback === "1",
+    sort: query.sort,
+  }, (_, value) => (value === "" ? undefined : value));
+  const { rows } = await db((q) => sql<JobRow>`select * from list_jobs(${company.id}, ${filter}::jsonb, ${limit}, ${offset})`.execute(q));
+  return { rows, total: rows[0]?.total ?? 0, sum: rows[0]?.sum_cents ?? 0 };
+}
+export const listJobs = async (query: Filter) => findJobs(query, JOB_PAGE, ((query.page ?? 1) - 1) * JOB_PAGE);
+export const EXPORT_LIMIT = 10_000;
+export const exportJobs = async (query: Filter) => (await findJobs(query, EXPORT_LIMIT, 0)).rows;
+
+export type JobWords = { sources: string[]; types: string[]; tags: string[] };
+/** Sources, types and tags used before. */
+export async function getJobWords() {
+  const { db, company } = await requireCompany(MANAGERS);
+  return (await db((q) => sql<JobWords>`select * from job_words(${company.id})`.execute(q))).rows[0];
+}
+
+export async function getSavedViews() {
+  const { db, company } = await requireCompany(MANAGERS);
+  return db((q) => q.selectFrom("saved_views").select(["id", "name", "query"]).where("company_id", "=", company.id).orderBy("created_at").execute());
 }
 
 export type MyJob = Pick<JobRow, "id" | "number" | "title" | "status" | "customer" | "address" | "scheduled_start" | "completed_at">;
@@ -78,7 +117,13 @@ export async function getJob(id: string) {
     const items = lines
       .filter((l) => !l.parent_id)
       .map((l) => ({ ...l, cost_cents: costOf.get(l.id) ?? null, children: lines.filter((c) => c.parent_id === l.id) }));
-    return { ...job, customer, assignees, items };
+    const asset = job.asset_id
+      ? await q.selectFrom("customer_assets").select(["id", "name", "model", "serial", "year", "plate"]).where("id", "=", job.asset_id).executeTakeFirst()
+      : undefined;
+    const callbackOf = job.callback_of
+      ? await q.selectFrom("jobs").select(["id", "number"]).where("id", "=", job.callback_of).executeTakeFirst()
+      : undefined;
+    return { ...job, customer, assignees, items, asset: asset ?? null, callbackOf: callbackOf ?? null };
   });
   if (!found?.customer) notFound();
   const totals = calculate(found.items, { type: found.discount_type, value: found.discount_value }, found.tax_rate);

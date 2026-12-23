@@ -19,6 +19,8 @@ export default async function SettingsPage() {
       ? ([
           ["/settings/company", "company", "companyHint"],
           ["/settings/team", "team", "teamHint"],
+          ["/settings/import", "import", "importHint"],
+          ["/settings/backup", "backup", "backupHint"],
         ] as const)
       : []),
     ["/settings/companies", "companies", "companiesHint"] as const,

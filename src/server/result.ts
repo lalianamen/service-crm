@@ -20,6 +20,7 @@ const KNOWN = [
   "already_answered",
   "estimate_expired",
   "estimate_changed",
+  "import_in_use",
 ] as const;
 export type ErrorCode =
   | (typeof KNOWN)[number]

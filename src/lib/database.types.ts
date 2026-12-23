@@ -241,6 +241,25 @@ export interface Estimates {
   zip: Generated<string>;
 }
 
+export interface ImportRecords {
+  company_id: string;
+  entity: string;
+  external_id: string;
+  import_id: string;
+  record_id: string;
+}
+
+export interface Imports {
+  company_id: string;
+  created_at: Generated<string>;
+  created_by: Generated<string | null>;
+  file_name: string;
+  id: Generated<string>;
+  kind: string;
+  report: Json;
+  undone_at: string | null;
+}
+
 export interface Invitations {
   accepted_at: string | null;
   accepted_by: string | null;
@@ -513,6 +532,8 @@ export interface DB {
   document_revisions: DocumentRevisions;
   estimate_options: EstimateOptions;
   estimates: Estimates;
+  import_records: ImportRecords;
+  imports: Imports;
   invitations: Invitations;
   invoices: Invoices;
   job_assignees: JobAssignees;

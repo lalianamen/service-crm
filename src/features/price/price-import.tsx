@@ -10,7 +10,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption as Option } from "@/components/ui/native-select";
 import { formatCents, parseCents } from "@/domain/money";
-import { parseCsv } from "@/lib/csv";
+import { readTable } from "@/lib/read-table";
 import type { ItemKind } from "@/schemas/job";
 import { MAX_IMPORT, type ImportInput } from "@/schemas/price";
 import { priceColumns, type PriceColumn } from "@/schemas/price-columns";
@@ -18,13 +18,6 @@ import { importPrices } from "@/server/price-actions";
 import type { ErrorCode } from "@/server/result";
 import en from "../../../messages/en.json";
 import ru from "../../../messages/ru.json";
-
-async function readTable(file: File): Promise<string[][]> {
-  if (!/\.xlsx$/i.test(file.name)) return parseCsv(await file.text());
-  const { readSheet } = await import("read-excel-file/browser");
-  const rows = await readSheet(file);
-  return rows.map((row) => row.map((cell) => (cell === null ? "" : String(cell)))).filter((row) => row.some((x) => x.trim()));
-}
 
 /** A file is read in the browser. The person says which column is what; only the headers of our own export are recognised. */
 export function PriceImport({ kind, suppliers }: { kind: ItemKind; suppliers: string[] }) {

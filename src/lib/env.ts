@@ -33,6 +33,11 @@ export const env = {
     const { FILES_URL: url, FILES_KEY_ID: accessKeyId, FILES_SECRET: secretAccessKey, FILES_REGION: region } = process.env;
     return url && accessKeyId && secretAccessKey && region ? { url: url.replace(/\/$/, ""), accessKeyId, secretAccessKey, region } : null;
   },
+  /** 32 random bytes in base64. Without it, and the address, no copies are made. */
+  get backup() {
+    const { BACKUP_KEY: key, BACKUP_DATABASE_URL: url } = process.env;
+    return key && url ? { key, url } : null;
+  },
   /** Gmail with an app password, or any mail server. Without either the site works, but sends no email. */
   get mail() {
     const { GMAIL_USER: user, GMAIL_APP_PASSWORD: pass, SMTP_URL: url } = process.env;

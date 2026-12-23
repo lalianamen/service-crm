@@ -35,7 +35,7 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/price-
     <>
       <PageHeader title={t("nav.priceBook")} action={add} />
       <nav aria-label={t("price.tools")} className="mb-4 flex flex-wrap gap-x-5 gap-y-1">
-        {([["import", `/price-book/import?kind=${query.kind}`], ["change", `/price-book/change?kind=${query.kind}`], ["categories", `/price-book/categories?kind=${query.kind}`], ["templates", "/price-book/templates"]] as const).map(([key, href]) => (
+        {([["import", `/price-book/import?kind=${query.kind}`], ["change", `/price-book/change?kind=${query.kind}`], ["categories", `/price-book/categories?kind=${query.kind}`], ["suppliers", "/price-book/suppliers"], ["templates", "/price-book/templates"]] as const).map(([key, href]) => (
           <Link key={key} href={href} className={tool}>{t(`price.${key}`)}</Link>
         ))}
         <a href={`/price-book/export?kind=${query.kind}`} download className={tool}>{t("price.export")}</a>
@@ -84,6 +84,11 @@ export default async function PriceBookPage({ searchParams }: PageProps<"/price-
                       {item.name}
                     </span>
                     <span className="block text-sm text-muted-foreground">{[item.category, item.code].filter(Boolean).join(", ")}</span>
+                    {item.suppliers.length > 0 && (
+                      <span className="block text-sm text-muted-foreground">
+                        {t("price.cheapest", { name: item.suppliers[0].supplier, price: formatCents(item.suppliers[0].cost_cents), more: item.suppliers.length - 1 })}
+                      </span>
+                    )}
                   </span>
                   {item.price_cents === null ? (
                     <Badge className="bg-warning text-warning-foreground">{t("price.noPrice")}</Badge>

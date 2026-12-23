@@ -19,7 +19,7 @@ import { StreetField } from "@/features/customers/street-field";
 import { itemKinds, jobSchema, type ItemInput, type ItemKind, type JobData, type JobInput } from "@/schemas/job";
 import type { Duplicate } from "@/server/customer-actions";
 import { customerPlaces, saveJob, type AssetOption, type Place } from "@/server/job-actions";
-import type { PriceSuggestion } from "@/server/price";
+import type { Listed, PriceSuggestion } from "@/server/price";
 import type { JobWords } from "@/server/jobs";
 import type { ErrorCode } from "@/server/result";
 import type { Template } from "@/server/templates";
@@ -38,7 +38,7 @@ export type JobFormProps = {
   initial: JobInput;
   customerName: string;
   /** Prices in the price list now, for the lines the job starts with. */
-  listed: Record<string, number | null>;
+  listed: Listed;
   people: { id: string; name: string }[];
   addressSearch: boolean;
   templates: Template[];
@@ -50,7 +50,7 @@ export type JobFormProps = {
 };
 
 const newItem = (kind: ItemKind, item: Partial<ItemInput> & { name: string }): ItemInput => ({
-  id: null, kind, description: "", quantity: "1", unit: "", price: "", cost: "", taxable: false,
+  id: null, kind, description: "", quantity: "1", unit: "", price: "", cost: "", supplier: "", taxable: false,
   price_item_id: null, save_to_price: false, children: [], ...item,
 });
 
@@ -204,10 +204,10 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
     if (!item.price) setTimeout(() => form.setFocus(`items.${index}.price`));
   };
   const addListed = (kind: ItemKind, item: PriceSuggestion) => {
-    setPrices((all) => ({ ...all, [item.id]: item.price_cents }));
+    setPrices((all) => ({ ...all, [item.id]: item }));
     add(newItem(kind, {
       name: item.name, description: item.description, unit: item.unit, price: centsToInput(item.price_cents),
-      cost: centsToInput(item.cost_cents), taxable: item.taxable, price_item_id: item.id,
+      cost: centsToInput(item.cost_cents), supplier: item.suppliers[0]?.supplier ?? "", taxable: item.taxable, price_item_id: item.id,
     }));
   };
   const sameplace = (p: Place) => p.street === place.street && p.unit === place.unit && p.zip === place.zip;
@@ -388,6 +388,8 @@ export function JobForm({ job, done, requestId: firstRequestId, initial, custome
           </div>
         </Panel>
       ))}
+
+      <datalist id="suppliers">{words.suppliers.map((x) => <option key={x} value={x} />)}</datalist>
 
       <Panel title={t("jobs.when")}>
         <div className="grid gap-4 sm:grid-cols-2">

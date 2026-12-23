@@ -3,12 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { EmptyState, PageHeader, Panel } from "@/components/panel";
 import { buttonClass } from "@/components/ui/button";
 import { JobList } from "@/features/jobs/job-list";
+import { formatCents } from "@/domain/money";
 import { HistoryList } from "@/features/customers/history-list";
-import { cn } from "@/lib/utils";
 import { customerListSchema } from "@/schemas/customer";
 import { requireCompany } from "@/server/context";
 import { getHistory, listCustomers } from "@/server/customers";
-import { listJobs, listMyJobs } from "@/server/jobs";
+import { getJobStats, listJobs, listMyJobs } from "@/server/jobs";
 import { getSignInMethods } from "@/server/sign-in-methods";
 
 export default async function HomePage() {
@@ -29,11 +29,11 @@ export default async function HomePage() {
     );
   }
 
-  const [methods, all, needsDetails, unscheduled, jobs, events] = await Promise.all([
+  const [methods, all, needsDetails, stats, jobs, events] = await Promise.all([
     getSignInMethods(),
     listCustomers(customerListSchema.parse({})),
     listCustomers(customerListSchema.parse({ filter: "needs_details" })),
-    listJobs({ tab: "unscheduled" }),
+    getJobStats(),
     listJobs({}),
     getHistory(undefined, 30),
   ]);
@@ -55,11 +55,21 @@ export default async function HomePage() {
             action={<Link href="/customers/new" className={buttonClass({ size: "lg" })}>{t("customers.new")}</Link>}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-            <Link href="/jobs?tab=unscheduled" className={cn(card, "col-span-2 md:col-span-1")}>
-              <span className="text-3xl font-semibold tabular-nums">{unscheduled.total}</span>
-              <span>{t("home.unscheduled")}</span>
-            </Link>
+          <div className="grid gap-4">
+            <section aria-label={t("jobs.title")} className="grid gap-3">
+              <h2 className="text-lg font-semibold">{t("jobs.title")}</h2>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {([["open", stats.open, "tab=open"], ["unscheduled", stats.unscheduled, "tab=unscheduled"], ["active", stats.active, "tab=active"], ["done", stats.done, `tab=completed&from=${stats.first}`]] as const).map(([key, count, query]) => (
+                  <Link key={key} href={`/jobs?${query}`} className={card}>
+                    <span className="text-3xl font-semibold tabular-nums">{count}</span>
+                    <span>{t(`home.${key}`)}</span>
+                    {key === "done" && <span className="text-sm text-muted-foreground tabular-nums">{t("home.doneSum", { sum: formatCents(stats.done_cents) })}</span>}
+                  </Link>
+                ))}
+              </div>
+            </section>
+            <h2 className="text-lg font-semibold">{t("nav.customers")}</h2>
+            <div className="-mt-1 grid grid-cols-2 gap-3">
             <Link href="/customers" className={card}>
               <span className="text-3xl font-semibold tabular-nums">{all.total}</span>
               <span>{t("home.customersTotal")}</span>
@@ -69,6 +79,7 @@ export default async function HomePage() {
               <span>{t("home.needsDetails")}</span>
               <span className="text-sm text-muted-foreground">{t("home.needsDetailsHint")}</span>
             </Link>
+            </div>
           </div>
         )}
         {jobs.rows.length > 0 && (

@@ -55,6 +55,8 @@ export const itemSchema = z.object({
   price: money,
   cost: money,
   taxable: z.boolean(),
+  /** Where it is bought, for equipment and materials. */
+  supplier: text(100),
   price_item_id: z.uuid().nullable(),
   save_to_price: z.boolean(),
   children: z.array(childSchema).max(50),
@@ -129,7 +131,7 @@ export type JobInput = z.input<typeof jobSchema>;
 export type JobData = z.output<typeof jobSchema>;
 export type ItemInput = JobInput["items"][number];
 
-export const jobTabs = ["all", "unscheduled", "scheduled", "active", "completed", "canceled", "deleted"] as const;
+export const jobTabs = ["all", "open", "unscheduled", "scheduled", "active", "completed", "canceled", "deleted"] as const;
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")).catch("");
 /** Stays as it was typed; a sum that cannot be read does not filter. */
 const moneyFilter = z.string().max(20).refine((v) => parseCents(v) !== undefined).catch("");
@@ -156,6 +158,8 @@ export function jobQueryString(query: Partial<JobListQuery>) {
   return params.toString();
 }
 export type JobListQuery = z.output<typeof jobListSchema>;
+
+export const pickedSchema = z.object({ job: z.uuid(), id: z.uuid(), picked: z.enum(["true", "false"]) });
 
 export const jobSteps = ["on_my_way", "in_progress", "completed"] as const;
 export const statusSchema = z.object({

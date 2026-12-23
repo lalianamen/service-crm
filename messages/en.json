@@ -127,7 +127,11 @@
     "protectHint": "Then a stolen password is not enough to see your customers.",
     "myJobs": "My jobs",
     "recentJobs": "Recent jobs",
-    "unscheduled": "Jobs without a date"
+    "unscheduled": "No date",
+    "open": "Open jobs",
+    "active": "In progress",
+    "done": "Done this month",
+    "doneSum": "Worth {sum}"
   },
   "soon": {
     "title": "This section is not ready yet",
@@ -414,7 +418,8 @@
     "model": "Model",
     "serial": "Serial number",
     "year": "Year",
-    "plate": "License plate"
+    "plate": "License plate",
+    "supplier": "Supplier"
   },
   "errors": {
     "title": "Something went wrong",
@@ -568,7 +573,23 @@
     "applyChange": "{count, plural, one {Change # price} other {Change # prices}}",
     "addCategory": "Add",
     "deleteCategory": "Delete the category “{name}”?",
-    "deleteCategoryHint": "Its items stay, without a category."
+    "deleteCategoryHint": "Its items stay, without a category.",
+    "suppliers": "Suppliers",
+    "supplier": "Supplier",
+    "newSupplier": "New supplier",
+    "suppliersHint": "Where you buy. The price of each one is set in the item.",
+    "deleteSupplier": "Delete supplier \"{name}\"?",
+    "deleteSupplierHint": "Its prices leave the price list. Old jobs keep the name.",
+    "offers": "Suppliers and purchase prices",
+    "offersHint": "Add the suppliers that sell it, with the price of each. The lowest is marked for you.",
+    "addOffer": "Add supplier",
+    "buyPrice": "Purchase, $",
+    "lowest": "Lowest",
+    "lowestHint": "The lowest price among suppliers",
+    "pricedAt": "Price as of {date}",
+    "cheapest": "{name}: {price}{more, plural, =0 {} other {, # more}}",
+    "fileSupplier": "The whole file is from one supplier",
+    "fileSupplierHint": "Type the name if the file has no supplier column"
   },
   "jobs": {
     "title": "Jobs",
@@ -666,6 +687,7 @@
     "visit": "Visit",
     "tabs": {
       "all": "All",
+      "open": "Open",
       "unscheduled": "No date",
       "scheduled": "Scheduled",
       "active": "In progress",
@@ -701,7 +723,14 @@
     "deleteViewHint": "The jobs will not change.",
     "viewName": "Name of the set",
     "saveView": "Save filters",
-    "created": "Created"
+    "created": "Created",
+    "supplier": "Supplier",
+    "buyPrice": "Purchase, $",
+    "offers": "Prices of suppliers",
+    "lowest": "lowest",
+    "newOffer": "This purchase price is not in the price list.",
+    "saveOffer": "Save purchase price",
+    "willSaveOffer": "The purchase price will be saved"
   },
   "files": {
     "title": "Photos and files",
@@ -767,6 +796,18 @@
     "code": "Code",
     "unit": "Unit",
     "price": "Price",
-    "cost": "Cost"
+    "cost": "Cost",
+    "supplier": "Supplier"
+  },
+  "pickList": {
+    "title": "Pick list",
+    "print": "Print",
+    "showCosts": "Show purchase prices",
+    "hideCosts": "Hide purchase prices",
+    "change": "Change supplier",
+    "empty": "Nothing to buy",
+    "emptyHint": "This job has no equipment or materials.",
+    "noSupplier": "No supplier chosen",
+    "picked": "Picked up"
   }
 }

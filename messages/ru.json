@@ -127,7 +127,11 @@
     "protectHint": "Тогда украденного пароля не хватит, чтобы увидеть ваших клиентов.",
     "myJobs": "Мои работы",
     "recentJobs": "Последние работы",
-    "unscheduled": "Работы без даты"
+    "unscheduled": "Без даты",
+    "open": "Открытые работы",
+    "active": "В процессе",
+    "done": "Сделано в этом месяце",
+    "doneSum": "На сумму {sum}"
   },
   "soon": {
     "title": "Раздел ещё не готов",
@@ -414,7 +418,8 @@
     "model": "Модель",
     "serial": "Серийный номер",
     "year": "Год",
-    "plate": "Номер машины"
+    "plate": "Номер машины",
+    "supplier": "Supply"
   },
   "errors": {
     "title": "Что-то пошло не так",
@@ -568,7 +573,23 @@
     "applyChange": "{count, plural, one {Изменить # цену} few {Изменить # цены} other {Изменить # цен}}",
     "addCategory": "Добавить",
     "deleteCategory": "Удалить категорию «{name}»?",
-    "deleteCategoryHint": "Позиции останутся, но без категории."
+    "deleteCategoryHint": "Позиции останутся, но без категории.",
+    "suppliers": "Supply",
+    "supplier": "Supply",
+    "newSupplier": "Новый supply",
+    "suppliersHint": "Магазины, где вы покупаете. Цена каждого указывается в карточке позиции.",
+    "deleteSupplier": "Удалить supply «{name}»?",
+    "deleteSupplierHint": "Его цены исчезнут из прайса. В старых работах название останется.",
+    "offers": "Supply и закупочные цены",
+    "offersHint": "Добавьте supply, где это продаётся, с ценой каждого. Самую низкую цену программа выделит сама.",
+    "addOffer": "Добавить supply",
+    "buyPrice": "Закупка, $",
+    "lowest": "Самая низкая",
+    "lowestHint": "Самая низкая цена среди supply",
+    "pricedAt": "Цена от {date}",
+    "cheapest": "{name}: {price}{more, plural, =0 {} other {, ещё #}}",
+    "fileSupplier": "Весь файл из одного supply",
+    "fileSupplierHint": "Впишите название, если столбца с supply в файле нет"
   },
   "jobs": {
     "title": "Работы",
@@ -666,6 +687,7 @@
     "visit": "Визит",
     "tabs": {
       "all": "Все",
+      "open": "Открытые",
       "unscheduled": "Без даты",
       "scheduled": "Запланированы",
       "active": "В работе",
@@ -701,7 +723,14 @@
     "deleteViewHint": "Сами работы не изменятся.",
     "viewName": "Название набора",
     "saveView": "Сохранить фильтры",
-    "created": "Создана"
+    "created": "Создана",
+    "supplier": "Supply",
+    "buyPrice": "Закупка, $",
+    "offers": "Цены в разных supply",
+    "lowest": "самая низкая",
+    "newOffer": "Такой закупочной цены в прайсе нет.",
+    "saveOffer": "Сохранить закупочную цену",
+    "willSaveOffer": "Закупочная цена сохранится в прайс"
   },
   "files": {
     "title": "Фото и файлы",
@@ -767,6 +796,18 @@
     "code": "Код",
     "unit": "Единица",
     "price": "Цена",
-    "cost": "Себестоимость"
+    "cost": "Себестоимость",
+    "supplier": "Supply"
+  },
+  "pickList": {
+    "title": "Список закупки",
+    "print": "Печать",
+    "showCosts": "Показать закупочные цены",
+    "hideCosts": "Скрыть закупочные цены",
+    "change": "Сменить supply",
+    "empty": "Закупать нечего",
+    "emptyHint": "В этой работе нет оборудования и материалов.",
+    "noSupplier": "Supply не выбран",
+    "picked": "Забрал"
   }
 }

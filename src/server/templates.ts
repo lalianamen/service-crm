@@ -14,6 +14,7 @@ export const templateItems = z.array(
     description: z.string(),
     unit: z.string(),
     cost_cents: z.number().nullable(),
+    supplier: z.string().default(""),
     price_item_id: z.string().nullable(),
     children: z.array(z.object(line)),
   }),
@@ -33,7 +34,7 @@ export async function getTemplates() {
       id,
       name,
       items: itemsToInput(
-        items.map((i) => ({ ...i, price_cents: (i.price_item_id && listed[i.price_item_id]) || i.price_cents })),
+        items.map((i) => ({ ...i, price_cents: (i.price_item_id && listed[i.price_item_id]?.price_cents) || i.price_cents })),
         listed,
         false,
       ),

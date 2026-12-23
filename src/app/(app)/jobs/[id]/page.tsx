@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Copy, MapPin, MessageSquare, Pencil, Phone, RotateCcw } from "lucide-react";
+import { Copy, ListChecks, MapPin, MessageSquare, Pencil, Phone, RotateCcw } from "lucide-react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { PageHeader, Panel } from "@/components/panel";
 import { SubmitButton } from "@/components/submit-button";
@@ -106,7 +106,14 @@ export default async function JobPage({ params }: PageProps<"/jobs/[id]">) {
           </Panel>
         )}
         <div className="grid gap-4 md:grid-cols-[3fr_2fr] md:items-start">
-          <Panel title={t("jobs.items")}>
+          <Panel
+            title={t("jobs.items")}
+            action={
+              !job.deleted_at && job.items.some((i) => i.kind !== "service") && (
+                <Link href={`/jobs/${job.id}/pick-list`} className={buttonClass({ variant: "outline", size: "sm" })}><ListChecks aria-hidden />{t("pickList.title")}</Link>
+              )
+            }
+          >
             {job.items.length === 0 && <p className="text-muted-foreground">{t("jobs.noItems")}</p>}
             {itemKinds.map((kind) => {
               const lines = job.items.filter((i) => i.kind === kind);

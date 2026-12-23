@@ -26,6 +26,18 @@ export const priceItemSchema = z.object({
   cost: money,
   taxable: flag,
   favorite: flag,
+  /** The form sends the rows as JSON. */
+  suppliers: z
+    .string()
+    .transform((value, ctx) => {
+      try {
+        return JSON.parse(value) as unknown;
+      } catch {
+        ctx.addIssue({ code: "custom", message: "invalid" });
+        return z.NEVER;
+      }
+    })
+    .pipe(z.array(z.object({ name: text(100).min(1), cost: money.pipe(z.number()) })).max(50)),
 });
 
 export const priceListSchema = z.object({
@@ -45,7 +57,7 @@ export const importSchema = z.object({
   rows: z
     .array(
       z.object({
-        name: z.string().trim().min(1).max(300), description: optional(5000), code: optional(100), unit: optional(30), category: optional(100),
+        name: z.string().trim().min(1).max(300), description: optional(5000), code: optional(100), unit: optional(30), category: optional(100), supplier: optional(100),
         price_cents: cents, cost_cents: cents,
       }),
     )

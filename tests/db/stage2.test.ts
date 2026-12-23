@@ -158,3 +158,45 @@ it("filters of the job list", async () => {
   expect(await ids({ callback_of: small })).toEqual([big]);
   expect(await ids({ sort: "sum", tab: "completed" })).toEqual([big, small]);
 });
+
+describe("suppliers", () => {
+  const load = (list: object[]) => rows(owner, sql`select * from import_prices(${company}, 'material', ${JSON.stringify(list.map((r, n) => ({ ...r, n })))})`);
+  const offersOf = async (name: string) =>
+    (await rows<{ supplier: string; cost_cents: number }>(owner, sql`select s.name as supplier, o.cost_cents from price_item_suppliers o join suppliers s on s.id = o.supplier_id
+      join price_items i on i.id = o.price_item_id where i.name = ${name} and i.company_id = ${company} order by s.name`)).data;
+  const costOf = async (name: string) =>
+    (await value<number>(owner, sql`select c.cost_cents as value from price_item_costs c join price_items i on i.id = c.price_item_id where i.name = ${name} and i.company_id = ${company}`)).data;
+  const line = (data: object) => ({ name: "Filter", kind: "material", price_cents: 3000, quantity: 2, ...data });
+
+  it("the cost of an item is always the lowest price among its suppliers", async () => {
+    await load([{ name: "Filter", price_cents: 3000, supplier: "North", cost_cents: 1500 }, { name: "filter", supplier: "South", cost_cents: 1200 }]);
+    expect(await offersOf("filter")).toEqual([{ supplier: "North", cost_cents: 1500 }, { supplier: "South", cost_cents: 1200 }]);
+    expect(await costOf("filter")).toBe(1200);
+    // from a job: the same supplier in other letters gets a new price
+    await newJob({ items: [line({ supplier: "NORTH", cost_cents: 900, save_to_price: true })] });
+    expect(await offersOf("filter")).toEqual([{ supplier: "North", cost_cents: 900 }, { supplier: "South", cost_cents: 1200 }]);
+    expect(await costOf("filter")).toBe(900);
+    // a cost without a supplier does not hide the known prices
+    await load([{ name: "Filter", cost_cents: 5000 }]);
+    expect(await costOf("filter")).toBe(900);
+    const { data: id } = await value<string>(owner, sql`select id as value from price_items where name = 'filter' and company_id = ${company}`);
+    await rows(owner, sql`select set_item_suppliers(${company}, ${id}, '[{"name":"South","cost_cents":1200}]')`);
+    expect(await offersOf("filter")).toEqual([{ supplier: "South", cost_cents: 1200 }]);
+    expect(await costOf("filter")).toBe(1200);
+  });
+
+  it("purchase prices and suppliers are closed to a technician and strangers, picking is not", async () => {
+    const job = await newJob({ assignees: [tech], items: [line({ supplier: "South", cost_cents: 1200 }), { name: "Labor", kind: "service", price_cents: 100, quantity: 1, supplier: "South" }] });
+    for (const user of [tech, stranger])
+      for (const table of ["suppliers", "price_item_suppliers", "line_item_costs"]) expect((await rows(user, sql`select * from ${sql.table(table)}`)).data, table).toEqual([]);
+    const lines = (await rows<{ id: string; kind: string; supplier: string }>(tech, sql`select id, kind, supplier from line_items where job_id = ${job} order by position`)).data!;
+    expect(lines.map((l) => l.supplier)).toEqual(["South", ""]);
+    const pick = (user: string, id: string) => rows(user, sql`select set_item_picked(${id}, true)`);
+    expect((await pick(tech, lines[0].id)).error).toBeNull();
+    expect((await pick(tech, lines[1].id)).error?.message).toBe("not_found");
+    expect((await pick(otherTech, lines[0].id)).error?.message).toBe("not_found");
+    expect((await pick(stranger, lines[0].id)).error?.message).toBe("not_found");
+    // picking does not fill the history of the job
+    expect((await rows(owner, sql`select 1 from activity_events where entity_id = ${job} and event_type = 'item_updated'`)).data).toEqual([]);
+  });
+});

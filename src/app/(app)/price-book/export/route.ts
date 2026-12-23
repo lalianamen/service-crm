@@ -12,6 +12,11 @@ export async function GET(request: Request) {
   const dollars = (cents: number | null) => (cents === null ? null : cents / 100);
   return csvResponse(`price-${kind}`, [
     priceColumns.map((c) => t(c)),
-    ...items.map((i) => [i.name, i.description, i.category, i.code, i.unit, dollars(i.price_cents), dollars(i.cost_cents)]),
+    // an item with several suppliers takes a row for each of them
+    ...items.flatMap((i) =>
+      (i.suppliers.length ? i.suppliers : [{ supplier: null, cost_cents: i.cost_cents }]).map((o) => [
+        i.name, i.description, i.category, i.code, i.unit, dollars(i.price_cents), o.supplier, dollars(o.cost_cents),
+      ]),
+    ),
   ]);
 }

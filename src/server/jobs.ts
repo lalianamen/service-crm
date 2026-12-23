@@ -4,7 +4,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { calculate, lineTotal, parseCents } from "@/domain/money";
 import type { JobStatus } from "@/lib/database.types";
-import { fromLocalInput } from "@/lib/time";
+import { fromLocalInput, toLocalInput } from "@/lib/time";
 import type { JobListQuery } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 
@@ -63,11 +63,37 @@ export const listJobs = async (query: Filter) => findJobs(query, JOB_PAGE, ((que
 export const EXPORT_LIMIT = 10_000;
 export const exportJobs = async (query: Filter) => (await findJobs(query, EXPORT_LIMIT, 0)).rows;
 
-export type JobWords = { sources: string[]; types: string[]; tags: string[] };
+export type JobWords = { sources: string[]; types: string[]; tags: string[]; suppliers: string[] };
 /** Sources, types and tags used before. */
 export async function getJobWords() {
   const { db, company } = await requireCompany(MANAGERS);
-  return (await db((q) => sql<JobWords>`select * from job_words(${company.id})`.execute(q))).rows[0];
+  return db(async (q) => {
+    const words = (await sql<Omit<JobWords, "suppliers">>`select * from job_words(${company.id})`.execute(q)).rows[0];
+    const suppliers = await q.selectFrom("suppliers").select("name").where("company_id", "=", company.id).where("deleted_at", "is", null).orderBy("name").execute();
+    return { ...words, suppliers: suppliers.map((s) => s.name) };
+  });
+}
+
+/** Numbers of the home page. A month starts at the company's midnight. */
+export async function getJobStats() {
+  const { db, company } = await requireCompany(MANAGERS);
+  const first = `${toLocalInput(new Date(), company.timezone).slice(0, 7)}-01`;
+  const since = fromLocalInput(`${first}T00:00`, company.timezone);
+  const row = await db((q) =>
+    q
+      .selectFrom("jobs")
+      .select((e) => [
+        e.fn.countAll<number>().filterWhere("status", "not in", ["completed", "canceled"]).as("open"),
+        e.fn.countAll<number>().filterWhere("status", "=", "unscheduled").as("unscheduled"),
+        e.fn.countAll<number>().filterWhere("status", "in", ["on_my_way", "in_progress"]).as("active"),
+        e.fn.countAll<number>().filterWhere((f) => f.and([f("status", "=", "completed"), f("completed_at", ">=", since)])).as("done"),
+        sql<number>`coalesce(sum(total_cents) filter (where status = 'completed' and completed_at >= ${since}), 0)::bigint`.as("done_cents"),
+      ])
+      .where("company_id", "=", company.id)
+      .where("deleted_at", "is", null)
+      .executeTakeFirstOrThrow(),
+  );
+  return { ...row, first };
 }
 
 export async function getSavedViews() {
@@ -97,7 +123,7 @@ export async function getJob(id: string) {
     const customer = (await sql<{ name: string; phones: string[] }>`select * from job_customer(${id})`.execute(q)).rows[0];
     const lines = await q
       .selectFrom("line_items")
-      .select(["id", "parent_id", "kind", "name", "description", "quantity", "unit", "price_cents", "taxable", "price_item_id"])
+      .select(["id", "parent_id", "kind", "name", "description", "quantity", "unit", "price_cents", "taxable", "price_item_id", "supplier", "picked_at"])
       .where("company_id", "=", company.id)
       .where("job_id", "=", id)
       .where("deleted_at", "is", null)

@@ -3,17 +3,21 @@ import { centsToInput } from "@/domain/money";
 import { toLocalInput } from "@/lib/time";
 import type { ItemInput, JobInput } from "@/schemas/job";
 import type { Job } from "./jobs";
+import type { Listed } from "./price";
 
-type Item = Omit<Job["items"][number], "id" | "parent_id" | "children"> & {
+type Item = Omit<Job["items"][number], "id" | "parent_id" | "children" | "picked_at"> & {
   id?: string;
   children: { id?: string; name: string; quantity: number; price_cents: number; taxable: boolean }[];
 };
 
 const price = (cents: number | null) => (cents ? centsToInput(cents) : "");
 
-/** Lines the way the form holds them. `listed` are the prices of the price list; an item removed from it can be offered again. */
-export const itemsToInput = (items: Item[], listed: Record<string, number | null>, keepIds: boolean): ItemInput[] =>
-  items.map((item) => ({
+/** Lines the way the form holds them. `listed` is the price list now; an item removed from it can be offered again. */
+export const itemsToInput = (items: Item[], listed: Listed, keepIds: boolean): ItemInput[] =>
+  items.map((item) => {
+    // new work buys where it is cheapest today; an existing job keeps what was chosen
+    const cheapest = keepIds || !item.price_item_id ? undefined : listed[item.price_item_id]?.suppliers[0];
+    return {
     id: (keepIds && item.id) || null,
     kind: item.kind,
     name: item.name,
@@ -21,15 +25,17 @@ export const itemsToInput = (items: Item[], listed: Record<string, number | null
     quantity: String(item.quantity),
     unit: item.unit,
     price: price(item.price_cents),
-    cost: centsToInput(item.cost_cents),
+    cost: centsToInput(cheapest?.cost_cents ?? item.cost_cents),
     taxable: item.taxable,
+    supplier: cheapest?.supplier ?? item.supplier,
     price_item_id: item.price_item_id && item.price_item_id in listed ? item.price_item_id : null,
     save_to_price: false,
     children: item.children.map((c) => ({ id: (keepIds && c.id) || null, name: c.name, quantity: String(c.quantity), price: price(c.price_cents), taxable: c.taxable })),
-  }));
+    };
+  });
 
 /** Fills the form from a job: to edit it, to make the same one again, or to come back under warranty. */
-export function jobToInput(job: Job, listed: Record<string, number | null>, timezone: string, use: "edit" | "copy" | "callback"): JobInput {
+export function jobToInput(job: Job, listed: Listed, timezone: string, use: "edit" | "copy" | "callback"): JobInput {
   const edit = use === "edit";
   const callback = use === "callback";
   const time = (iso: string | null) => (edit && iso ? toLocalInput(iso, timezone) : "");

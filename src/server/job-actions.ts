@@ -5,7 +5,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { calculate, lineTotal } from "@/domain/money";
 import { fromLocalInput } from "@/lib/time";
-import { jobListSchema, jobQueryString, jobSchema, statusSchema, type JobInput } from "@/schemas/job";
+import { jobListSchema, jobQueryString, jobSchema, pickedSchema, statusSchema, type JobInput } from "@/schemas/job";
 import { MANAGERS, requireCompany } from "./context";
 import type { Duplicate } from "./customer-actions";
 import type { CustomerRow } from "./customers";
@@ -109,6 +109,14 @@ export async function saveJob(input: {
   } catch (error) {
     return { status: "error", error: errorCode(error) };
   }
+}
+
+/** A thing was taken from the supplier, or put back on the list. */
+export async function setPicked(form: FormData) {
+  const { db } = await requireCompany();
+  const { job, id, picked } = pickedSchema.parse(Object.fromEntries(form));
+  await db((q) => sql`select set_item_picked(${id}, ${picked === "true"})`.execute(q));
+  revalidatePath(`/jobs/${job}/pick-list`);
 }
 
 /** Steps of a job. The person given the job may press them too; the database checks it. */

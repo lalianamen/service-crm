@@ -19,7 +19,7 @@ export async function savePriceItem(_: FormState, form: FormData): Promise<FormS
   const { db, company } = await requireCompany(MANAGERS);
   const input = priceItemSchema.safeParse(Object.fromEntries(form));
   if (!input.success) return { error: "invalid" };
-  const { id, requestId, price, cost, new_category, kind, ...item } = input.data;
+  const { id, requestId, price, cost, new_category, kind, suppliers, ...item } = input.data;
   try {
     const saved = await db(async (q) => {
       if (new_category) {
@@ -56,6 +56,12 @@ export async function savePriceItem(_: FormState, form: FormData): Promise<FormS
             .returning("id")
             .executeTakeFirst();
       if (!row) return !id; // a repeated submit: saved already
+      if (kind !== "service") {
+        const offers = JSON.stringify(suppliers.map((s) => ({ name: s.name, cost_cents: s.cost })));
+        await sql`select set_item_suppliers(${company.id}, ${row.id}, ${offers})`.execute(q);
+        // the cost is then the lowest of these prices, the database keeps it so
+        if (suppliers.length) return true;
+      }
       if (cost === null)
         await q.deleteFrom("price_item_costs").where("company_id", "=", company.id).where("price_item_id", "=", row.id).execute();
       else
@@ -129,6 +135,36 @@ export async function saveCategory(_: FormState, form: FormData): Promise<FormSt
   }
   revalidatePath("/price-book");
   return { ok: true };
+}
+
+export async function saveSupplier(_: FormState, form: FormData): Promise<FormState> {
+  const { db, company } = await requireCompany(MANAGERS);
+  const input = z.object({ id: z.union([z.literal("").transform(() => null), z.uuid()]), name: z.string().trim().min(1).max(100) }).safeParse(Object.fromEntries(form));
+  if (!input.success) return { error: "invalid" };
+  const { id, name } = input.data;
+  try {
+    await db<unknown>((q) =>
+      id
+        ? q.updateTable("suppliers").set({ name }).where("company_id", "=", company.id).where("id", "=", id).execute()
+        : q.insertInto("suppliers").values({ company_id: company.id, name }).execute(),
+    );
+  } catch (error) {
+    if (error instanceof DbError && error.code === "23505") return { error: "name_taken" };
+    return { error: errorCode(error) };
+  }
+  revalidatePath("/price-book");
+  return { ok: true };
+}
+
+/** Its prices leave the price list; jobs keep the name. */
+export async function deleteSupplier(form: FormData) {
+  const { db, company } = await requireCompany(MANAGERS);
+  const id = z.uuid().parse(form.get("id"));
+  await db(async (q) => {
+    await q.deleteFrom("price_item_suppliers").where("company_id", "=", company.id).where("supplier_id", "=", id).execute();
+    await q.updateTable("suppliers").set({ deleted_at: new Date().toISOString() }).where("company_id", "=", company.id).where("id", "=", id).execute();
+  });
+  revalidatePath("/price-book");
 }
 
 /** Items of a removed category stay, without a category. */

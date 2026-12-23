@@ -6,15 +6,16 @@ import { HistoryList } from "@/features/customers/history-list";
 import { PriceForm } from "@/features/price/price-form";
 import { requireCompany } from "@/server/context";
 import { getHistory } from "@/server/customers";
-import { getCategories, getPriceItem } from "@/server/price";
+import { getCategories, getPriceItem, getSuppliers } from "@/server/price";
 import { setPriceItemDeleted } from "@/server/price-actions";
 
 export default async function PriceItemPage({ params }: PageProps<"/price-book/[id]">) {
   const { id } = await params;
   const item = await getPriceItem(id);
-  const [{ company }, categories, history, t] = await Promise.all([
+  const [{ company }, categories, suppliers, history, t] = await Promise.all([
     requireCompany(),
     getCategories(item.kind),
+    getSuppliers(),
     getHistory({ type: "price_item", id: item.id }, 20),
     getTranslations(),
   ]);
@@ -23,7 +24,7 @@ export default async function PriceItemPage({ params }: PageProps<"/price-book/[
       <PageHeader title={`${t("price.editTitle")}: ${t(`kinds.${item.kind}`)}`} />
       <div className="grid gap-4">
         {item.deleted_at && <p className="rounded-xl bg-warning p-4 text-warning-foreground">{t("price.deleted")}</p>}
-        <PriceForm kind={item.kind} item={item} categories={categories} requestId={randomUUID()} />
+        <PriceForm kind={item.kind} item={item} categories={categories} suppliers={suppliers.map((s) => s.name)} requestId={randomUUID()} />
         <Panel title={t("customers.history")}>
           <HistoryList events={history} timezone={company.timezone} limit={20} />
         </Panel>

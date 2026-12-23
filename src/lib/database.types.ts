@@ -280,10 +280,12 @@ export interface LineItems {
   kind: ItemKind;
   name: string;
   parent_id: string | null;
+  picked_at: string | null;
   position: Generated<number>;
   price_cents: Generated<number>;
   price_item_id: string | null;
   quantity: Generated<number>;
+  supplier: Generated<string>;
   taxable: Generated<boolean>;
   unit: Generated<string>;
   updated_at: Generated<string>;
@@ -342,6 +344,16 @@ export interface PriceItems {
   updated_at: Generated<string>;
 }
 
+export interface PriceItemSuppliers {
+  company_id: string;
+  cost_cents: number;
+  created_at: Generated<string>;
+  price_item_id: string;
+  priced_at: Generated<string>;
+  supplier_id: string;
+  updated_at: Generated<string>;
+}
+
 export interface SavedViews {
   company_id: string;
   created_at: Generated<string>;
@@ -349,6 +361,15 @@ export interface SavedViews {
   name: string;
   query: string;
   user_id: Generated<string>;
+}
+
+export interface Suppliers {
+  company_id: string;
+  created_at: Generated<string>;
+  deleted_at: string | null;
+  id: Generated<string>;
+  name: string;
+  updated_at: Generated<string>;
 }
 
 export interface DB {
@@ -369,6 +390,8 @@ export interface DB {
   memberships: Memberships;
   price_categories: PriceCategories;
   price_item_costs: PriceItemCosts;
+  price_item_suppliers: PriceItemSuppliers;
   price_items: PriceItems;
   saved_views: SavedViews;
+  suppliers: Suppliers;
 }

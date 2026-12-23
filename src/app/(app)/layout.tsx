@@ -10,18 +10,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const t = await getTranslations("nav");
   const manager = company.role !== "technician";
   return (
-    <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_1fr]">
+    <div className="md:grid md:min-h-dvh md:grid-cols-[15rem_1fr] print:block">
       <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-card focus:p-3">
         {t("skip")}
       </a>
-      <aside className="hidden border-r bg-card p-3 md:block">
+      <aside className="hidden border-r bg-card p-3 md:block print:hidden">
         <div className="sticky top-3 grid gap-3">
           <CompanySwitcher current={company.id} companies={companies} />
           <SideNav role={company.role} />
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex items-center gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-20 flex items-center gap-2 border-b bg-card/95 px-3 py-2 backdrop-blur md:px-6 print:hidden">
           <div className="min-w-0 max-w-[45%] md:hidden">
             <CompanySwitcher current={company.id} companies={companies} />
           </div>

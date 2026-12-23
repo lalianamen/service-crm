@@ -27,12 +27,13 @@ async function readTable(file: File): Promise<string[][]> {
 }
 
 /** A file is read in the browser. The person says which column is what; only the headers of our own export are recognised. */
-export function PriceImport({ kind }: { kind: ItemKind }) {
+export function PriceImport({ kind, suppliers }: { kind: ItemKind; suppliers: string[] }) {
   const t = useTranslations();
   const [table, setTable] = useState<string[][]>();
   const [columns, setColumns] = useState<Record<PriceColumn, number>>();
   const [error, setError] = useState<ErrorCode>();
   const [result, setResult] = useState<{ added: number; updated: number }>();
+  const [supplier, setSupplier] = useState("");
   const [pending, start] = useTransition();
 
   const open = async (file: File) => {
@@ -48,6 +49,7 @@ export function PriceImport({ kind }: { kind: ItemKind }) {
     setTable(rows);
   };
 
+  const used = priceColumns.filter((c) => c !== "supplier" || kind !== "service");
   const rows: ImportInput["rows"] = [];
   const bad: number[] = [];
   if (table && columns && columns.name >= 0)
@@ -56,7 +58,7 @@ export function PriceImport({ kind }: { kind: ItemKind }) {
       const money = (c: PriceColumn) => parseCents((text(c) ?? "").replace(/^\$\s*/, ""));
       const [name, price, cost] = [text("name"), money("price"), money("cost")];
       if (!name || price === undefined || cost === undefined) bad.push(i + 2);
-      else rows.push({ name, description: text("description"), category: text("category"), code: text("code"), unit: text("unit"), price_cents: price, cost_cents: cost });
+      else rows.push({ name, description: text("description"), category: text("category"), code: text("code"), unit: text("unit"), price_cents: price, cost_cents: cost, supplier: kind === "service" ? null : text("supplier") || supplier.trim() || null });
     });
   const tooMany = rows.length > MAX_IMPORT;
 
@@ -79,7 +81,7 @@ export function PriceImport({ kind }: { kind: ItemKind }) {
           <Panel title={t("price.columns")}>
             <p className="mb-3 text-sm text-muted-foreground">{t("price.columnsHint")}</p>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {priceColumns.map((c) => (
+              {used.map((c) => (
                 <Field key={c} id={`column-${c}`} label={t(`priceColumns.${c}`)}>
                   <NativeSelect id={`column-${c}`} className="w-full" value={columns[c]} onChange={(e) => setColumns({ ...columns, [c]: Number(e.target.value) })}>
                     <Option value={-1}>{t("price.noColumn")}</Option>
@@ -88,6 +90,12 @@ export function PriceImport({ kind }: { kind: ItemKind }) {
                 </Field>
               ))}
             </div>
+            {kind !== "service" && (
+              <Field id="supplier" label={t("price.fileSupplier")} hint={t("price.fileSupplierHint")} className="mt-4 md:max-w-sm">
+                <Input id="supplier" value={supplier} maxLength={100} list="suppliers" autoComplete="off" onChange={(e) => setSupplier(e.target.value)} />
+                <datalist id="suppliers">{suppliers.map((x) => <option key={x} value={x} />)}</datalist>
+              </Field>
+            )}
           </Panel>
           {columns.name >= 0 && (
             <Panel title={t("price.preview")}>
@@ -95,7 +103,10 @@ export function PriceImport({ kind }: { kind: ItemKind }) {
                 {rows.slice(0, 10).map((r, i) => (
                   <li key={i} className="flex justify-between gap-3 py-2">
                     <span className="min-w-0 break-words">{r.name}{r.category && <span className="block text-sm text-muted-foreground">{r.category}</span>}</span>
-                    <span className="tabular-nums">{r.price_cents === null ? t("price.noPrice") : formatCents(r.price_cents)}</span>
+                    <span className="text-right tabular-nums">
+                      {r.price_cents === null ? t("price.noPrice") : formatCents(r.price_cents)}
+                      {r.supplier && r.cost_cents !== null && <span className="block text-sm text-muted-foreground">{r.supplier}: {formatCents(r.cost_cents)}</span>}
+                    </span>
                   </li>
                 ))}
               </ul>

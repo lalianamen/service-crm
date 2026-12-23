@@ -6,8 +6,8 @@ CRM for local service businesses: field service (HVAC first) and workshops. The 
 Armen: explain decisions to them in Russian and in plain words. Code, comments and commits are in English.
 
 ## How we work
-- Build one stage at a time (list below). At the end of a stage: tests pass, the app runs, Armen gets a
-  "what to press to check" list. Then stop and wait for an answer.
+- Build the stages in order (list below), without stopping between them: Armen checks everything at the end
+  (decided 2026-12-23). Each stage ends with passing tests and a "what to press to check" list for that final check.
 - Nothing outside the current stage. Ideas go to `BACKLOG.md`, decisions to `DECISIONS.md`.
 - Never say "done" without running the tests. Show the result.
 - Real customer data never enters the repository, tests or logs. The repository is public.
@@ -50,6 +50,7 @@ Stages: 1 foundation · 2 price list and jobs · 3 invoices and payments · 4 es
 | owner / office / technician | Владелец / Администратор / Сотрудник | roles |
 | customer | Клиент | who the work is for |
 | asset | Объект | what is repaired: an air conditioner, a customer's car |
+| supplier | Supply | where equipment and materials are bought; purchase prices are for the owner and the office |
 | estimate, option | Смета, вариант | offer with one or more variants |
 | job | Работа | the visit or the repair; carries the line items |
 | item kind: service / equipment / material | Работы / Оборудование / Материалы | the three blocks of a job and sections of the price list |

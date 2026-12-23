@@ -13,7 +13,7 @@ export function readDraft(key: string): Draft | null {
   try {
     const draft = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
     // an older version of the form is not restored
-    return draft?.data?.place && typeof draft.data.tags === "string" && Array.isArray(draft.data.items) ? draft : null;
+    return draft?.data?.place && typeof draft.data.tags === "string" && draft.data.items?.every((i) => typeof i.supplier === "string") ? draft : null;
   } catch {
     return null;
   }
